@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState, useRef } from 'react';
 import { FaGithub, FaTwitter, FaLinkedin, FaInstagram, FaEnvelope, FaPaperPlane, FaTelegramPlane } from 'react-icons/fa';
 import emailjs from '@emailjs/browser';
@@ -51,10 +53,10 @@ const Contact = () => {
 
     emailjs
       .sendForm(
-        import.meta.env.VITE_EMAILJS_SERVICE_ID,
-        import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
+        import.meta.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID,
+        import.meta.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID,
         formRef.current,
-        import.meta.env.VITE_EMAILJS_PUBLIC_KEY
+        import.meta.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY
       )
       .then(
         (result) => {

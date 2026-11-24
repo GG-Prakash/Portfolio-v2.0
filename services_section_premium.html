@@ -1,0 +1,475 @@
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  .services-root {
+    font-family: 'Space Grotesk', sans-serif;
+    background: transparent;
+    padding: 3rem 1rem 4rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #f5c100;
+    font-family: 'Inter', monospace;
+    margin-bottom: 0.75rem;
+  }
+
+  .section-heading {
+    font-size: 42px;
+    font-weight: 800;
+    color: #0a0a0a;
+    line-height: 1.1;
+    text-align: center;
+    margin-bottom: 0.4rem;
+    letter-spacing: -1.5px;
+  }
+
+  .section-heading em {
+    font-style: normal;
+    color: #f5c100;
+  }
+
+  .section-sub {
+    font-size: 15px;
+    color: #777;
+    font-weight: 400;
+    text-align: center;
+    margin-bottom: 3rem;
+    letter-spacing: 0.01em;
+  }
+
+  .grid-top {
+    display: grid;
+    grid-template-columns: repeat(3, 300px);
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+
+  .grid-bottom {
+    display: grid;
+    grid-template-columns: repeat(2, 300px);
+    gap: 18px;
+  }
+
+  .card {
+    width: 300px;
+    height: 340px;
+    border-radius: 20px;
+    padding: 28px 26px 24px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.35s cubic-bezier(0.23,1,0.32,1), box-shadow 0.35s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .card:hover {
+    transform: translateY(-8px) scale(1.015);
+  }
+
+  /* Card themes */
+  .card-yellow {
+    background: #f5c100;
+    border: 1.5px solid #e0b000;
+    box-shadow: 0 4px 24px rgba(245,193,0,0.18);
+  }
+  .card-yellow:hover {
+    box-shadow: 0 20px 48px rgba(245,193,0,0.35);
+  }
+
+  .card-black {
+    background: #0d0d0d;
+    border: 1.5px solid #222;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.22);
+  }
+  .card-black:hover {
+    box-shadow: 0 20px 48px rgba(0,0,0,0.42);
+  }
+
+  .card-white {
+    background: #ffffff;
+    border: 1.5px solid #e8e8e8;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+  }
+  .card-white:hover {
+    box-shadow: 0 20px 48px rgba(0,0,0,0.14);
+  }
+
+  .card-white-bordered {
+    background: #fafafa;
+    border: 1.5px solid #111;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+  }
+  .card-white-bordered:hover {
+    box-shadow: 0 20px 48px rgba(0,0,0,0.16);
+  }
+
+  /* Decorative backgrounds */
+  .card-deco {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* Number */
+  .card-num {
+    position: absolute;
+    top: 20px;
+    right: 22px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    font-family: 'Inter', monospace;
+  }
+  .card-yellow .card-num { color: rgba(0,0,0,0.3); }
+  .card-black .card-num { color: rgba(255,255,255,0.2); }
+  .card-white .card-num { color: rgba(0,0,0,0.15); }
+  .card-white-bordered .card-num { color: rgba(0,0,0,0.18); }
+
+  /* Big decorative number */
+  .card-bignum {
+    position: absolute;
+    bottom: -12px;
+    right: 14px;
+    font-size: 110px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -6px;
+    pointer-events: none;
+    font-family: 'Inter', sans-serif;
+  }
+  .card-yellow .card-bignum { color: rgba(0,0,0,0.07); }
+  .card-black .card-bignum { color: rgba(255,255,255,0.05); }
+  .card-white .card-bignum { color: rgba(0,0,0,0.05); }
+  .card-white-bordered .card-bignum { color: rgba(0,0,0,0.06); }
+
+  /* Dot grid */
+  .dot-grid {
+    position: absolute;
+    width: 120px;
+    height: 120px;
+    opacity: 0.18;
+  }
+
+  /* Top content */
+  .card-top {}
+
+  .card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 18px;
+    font-size: 20px;
+  }
+  .card-yellow .card-icon { background: rgba(0,0,0,0.12); color: #0d0d0d; }
+  .card-black .card-icon { background: rgba(245,193,0,0.15); color: #f5c100; }
+  .card-white .card-icon { background: #f5c100; color: #0d0d0d; }
+  .card-white-bordered .card-icon { background: #0d0d0d; color: #f5c100; }
+
+  .card-title {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 10px;
+    letter-spacing: -0.5px;
+  }
+  .card-yellow .card-title { color: #0d0d0d; }
+  .card-black .card-title { color: #ffffff; }
+  .card-white .card-title { color: #0d0d0d; }
+  .card-white-bordered .card-title { color: #0d0d0d; }
+
+  .card-desc {
+    font-size: 13px;
+    line-height: 1.6;
+    font-weight: 400;
+  }
+  .card-yellow .card-desc { color: rgba(0,0,0,0.65); }
+  .card-black .card-desc { color: rgba(255,255,255,0.55); }
+  .card-white .card-desc { color: #666; }
+  .card-white-bordered .card-desc { color: #555; }
+
+  /* Divider */
+  .card-divider {
+    height: 1px;
+    margin: 14px 0 12px;
+  }
+  .card-yellow .card-divider { background: rgba(0,0,0,0.12); }
+  .card-black .card-divider { background: rgba(255,255,255,0.1); }
+  .card-white .card-divider { background: #eee; }
+  .card-white-bordered .card-divider { background: #ddd; }
+
+  /* Chips */
+  .card-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 30px;
+    letter-spacing: 0.04em;
+    font-family: 'Inter', monospace;
+  }
+  .card-yellow .chip { background: rgba(0,0,0,0.1); color: rgba(0,0,0,0.7); }
+  .card-black .chip { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.6); border: 1px solid rgba(255,255,255,0.1); }
+  .card-white .chip { background: #f0f0f0; color: #444; }
+  .card-white-bordered .chip { background: #f0f0f0; color: #333; border: 1px solid #e0e0e0; }
+
+  /* Stat badge */
+  .card-stat {
+    position: absolute;
+    top: 20px;
+    left: 26px;
+  }
+
+  /* CTA row */
+  .card-cta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cta-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-family: 'Inter', monospace;
+  }
+  .card-yellow .cta-label { color: rgba(0,0,0,0.45); }
+  .card-black .cta-label { color: rgba(255,255,255,0.3); }
+  .card-white .cta-label { color: #bbb; }
+  .card-white-bordered .cta-label { color: #999; }
+
+  .cta-arrow {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: transform 0.25s ease;
+  }
+  .card:hover .cta-arrow { transform: translate(3px, -3px); }
+  .card-yellow .cta-arrow { background: rgba(0,0,0,0.1); color: #0d0d0d; }
+  .card-black .cta-arrow { background: #f5c100; color: #0d0d0d; }
+  .card-white .cta-arrow { background: #0d0d0d; color: #f5c100; }
+  .card-white-bordered .cta-arrow { background: #f5c100; color: #0d0d0d; }
+
+  /* Animated border top on hover */
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 20px 20px 0 0;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s cubic-bezier(0.23,1,0.32,1);
+  }
+  .card:hover::before { transform: scaleX(1); }
+  .card-yellow::before { background: #0d0d0d; }
+  .card-black::before { background: #f5c100; }
+  .card-white::before { background: #f5c100; }
+  .card-white-bordered::before { background: #0d0d0d; }
+
+  /* Corner line deco */
+  .corner-deco {
+    position: absolute;
+    bottom: 22px;
+    left: 26px;
+    width: 28px;
+    height: 28px;
+    border-left: 2px solid;
+    border-bottom: 2px solid;
+    border-radius: 0 0 0 6px;
+    opacity: 0.15;
+  }
+  .card-yellow .corner-deco { border-color: #000; }
+  .card-black .corner-deco { border-color: #fff; }
+  .card-white .corner-deco { border-color: #000; }
+  .card-white-bordered .corner-deco { border-color: #000; }
+
+  @media (max-width: 980px) {
+    .grid-top { grid-template-columns: repeat(2, 300px); }
+    .grid-bottom { grid-template-columns: repeat(2, 300px); }
+  }
+</style>
+
+<div class="services-root">
+  <h2 class="sr-only">Services I Offer — UI/UX Design, Full Stack Development, Cloud Architecture, AI Agent Development, Automation Systems</h2>
+
+  <p class="section-label">SERVICES.JSON</p>
+  <h2 class="section-heading">What I <em>Build</em> for You</h2>
+  <p class="section-sub">Five disciplines. One unified vision of craft, intelligence & scale.</p>
+
+  <!-- Row 1: 3 cards -->
+  <div class="grid-top">
+
+    <!-- Card 1: Yellow — UI/UX Design -->
+    <div class="card card-yellow">
+      <svg class="dot-grid" style="position:absolute;bottom:30px;right:20px;" viewBox="0 0 120 120" fill="none">
+        <pattern id="dg1" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="1.5" fill="#000"/>
+        </pattern>
+        <rect width="120" height="120" fill="url(#dg1)"/>
+      </svg>
+      <div class="card-bignum">01</div>
+      <div class="card-num">01 / 05</div>
+      <div class="card-top">
+        <div class="card-icon"><i class="ti ti-brush" aria-hidden="true"></i></div>
+        <div class="card-title">UI/UX Design</div>
+        <div class="card-desc">Pixel-perfect interfaces rooted in systems thinking. Every interaction crafted with intent and empathy.</div>
+        <div class="card-divider"></div>
+        <div class="card-chips">
+          <span class="chip">Figma</span>
+          <span class="chip">Prototyping</span>
+          <span class="chip">Design Systems</span>
+          <span class="chip">Motion</span>
+        </div>
+      </div>
+      <div class="card-cta">
+        <span class="cta-label">Explore</span>
+        <div class="cta-arrow"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></div>
+      </div>
+      <div class="corner-deco"></div>
+    </div>
+
+    <!-- Card 2: Black — Full Stack Dev -->
+    <div class="card card-black">
+      <svg class="dot-grid" style="position:absolute;top:20px;right:20px;" viewBox="0 0 120 120" fill="none">
+        <pattern id="dg2" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="1.5" fill="#fff"/>
+        </pattern>
+        <rect width="120" height="120" fill="url(#dg2)"/>
+      </svg>
+      <div class="card-bignum">02</div>
+      <div class="card-num">02 / 05</div>
+      <div class="card-top">
+        <div class="card-icon"><i class="ti ti-code" aria-hidden="true"></i></div>
+        <div class="card-title">Full Stack Dev</div>
+        <div class="card-desc">End-to-end engineering from database to UI. Scalable, type-safe, and built for production from day one.</div>
+        <div class="card-divider"></div>
+        <div class="card-chips">
+          <span class="chip">React</span>
+          <span class="chip">Node.js</span>
+          <span class="chip">PostgreSQL</span>
+          <span class="chip">TypeScript</span>
+        </div>
+      </div>
+      <div class="card-cta">
+        <span class="cta-label">Explore</span>
+        <div class="cta-arrow"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></div>
+      </div>
+      <div class="corner-deco"></div>
+    </div>
+
+    <!-- Card 3: White — Cloud Architecture -->
+    <div class="card card-white">
+      <svg class="dot-grid" style="position:absolute;bottom:20px;left:20px;" viewBox="0 0 120 120" fill="none">
+        <pattern id="dg3" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="1.5" fill="#000"/>
+        </pattern>
+        <rect width="120" height="120" fill="url(#dg3)"/>
+      </svg>
+      <div class="card-bignum">03</div>
+      <div class="card-num">03 / 05</div>
+      <div class="card-top">
+        <div class="card-icon"><i class="ti ti-cloud" aria-hidden="true"></i></div>
+        <div class="card-title">Cloud Architecture</div>
+        <div class="card-desc">Infrastructure that scales silently with your growth. Designed for resilience, cost efficiency and speed.</div>
+        <div class="card-divider"></div>
+        <div class="card-chips">
+          <span class="chip">AWS</span>
+          <span class="chip">Docker</span>
+          <span class="chip">Terraform</span>
+          <span class="chip">CI/CD</span>
+        </div>
+      </div>
+      <div class="card-cta">
+        <span class="cta-label">Explore</span>
+        <div class="cta-arrow"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></div>
+      </div>
+      <div class="corner-deco"></div>
+    </div>
+  </div>
+
+  <!-- Row 2: 2 cards -->
+  <div class="grid-bottom">
+
+    <!-- Card 4: Black bordered white — AI Agent Dev -->
+    <div class="card card-white-bordered">
+      <svg class="dot-grid" style="position:absolute;top:20px;right:20px;opacity:0.12;" viewBox="0 0 120 120" fill="none">
+        <pattern id="dg4" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="1.5" fill="#000"/>
+        </pattern>
+        <rect width="120" height="120" fill="url(#dg4)"/>
+      </svg>
+      <div class="card-bignum">04</div>
+      <div class="card-num">04 / 05</div>
+      <div class="card-top">
+        <div class="card-icon"><i class="ti ti-robot" aria-hidden="true"></i></div>
+        <div class="card-title">AI Agent Dev</div>
+        <div class="card-desc">Intelligent agents that act, reason and adapt. From LLM wrappers to fully autonomous workflows.</div>
+        <div class="card-divider"></div>
+        <div class="card-chips">
+          <span class="chip">LangChain</span>
+          <span class="chip">RAG</span>
+          <span class="chip">OpenAI</span>
+          <span class="chip">Claude API</span>
+        </div>
+      </div>
+      <div class="card-cta">
+        <span class="cta-label">Explore</span>
+        <div class="cta-arrow"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></div>
+      </div>
+      <div class="corner-deco"></div>
+    </div>
+
+    <!-- Card 5: Yellow — Automation Systems -->
+    <div class="card card-black" style="background:#f5c100; border-color:#e0b000;">
+      <svg class="dot-grid" style="position:absolute;bottom:20px;right:20px;" viewBox="0 0 120 120" fill="none">
+        <pattern id="dg5" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="1.5" fill="#000"/>
+        </pattern>
+        <rect width="120" height="120" fill="url(#dg5)"/>
+      </svg>
+      <div class="card-bignum" style="color:rgba(0,0,0,0.07);">05</div>
+      <div class="card-num" style="color:rgba(0,0,0,0.3);">05 / 05</div>
+      <div class="card-top">
+        <div class="card-icon" style="background:rgba(0,0,0,0.12);color:#0d0d0d;"><i class="ti ti-settings-automation" aria-hidden="true"></i></div>
+        <div class="card-title" style="color:#0d0d0d;">Automation Systems</div>
+        <div class="card-desc" style="color:rgba(0,0,0,0.6);">Eliminate repetitive work at scale. Build pipelines that run while you sleep — reliably and without babysitting.</div>
+        <div class="card-divider" style="background:rgba(0,0,0,0.12);"></div>
+        <div class="card-chips">
+          <span class="chip" style="background:rgba(0,0,0,0.1);color:rgba(0,0,0,0.7);">n8n</span>
+          <span class="chip" style="background:rgba(0,0,0,0.1);color:rgba(0,0,0,0.7);">Zapier</span>
+          <span class="chip" style="background:rgba(0,0,0,0.1);color:rgba(0,0,0,0.7);">Make</span>
+          <span class="chip" style="background:rgba(0,0,0,0.1);color:rgba(0,0,0,0.7);">Python</span>
+        </div>
+      </div>
+      <div class="card-cta">
+        <span class="cta-label" style="color:rgba(0,0,0,0.4);">Explore</span>
+        <div class="cta-arrow" style="background:rgba(0,0,0,0.12);color:#0d0d0d;"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></div>
+      </div>
+      <div class="corner-deco" style="border-color:#000;"></div>
+    </div>
+
+  </div>
+</div>

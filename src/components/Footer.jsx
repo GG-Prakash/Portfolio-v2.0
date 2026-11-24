@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from 'react';
 import { FaArrowUp, FaGithub, FaTwitter, FaLinkedin, FaEnvelope, FaMapMarkerAlt } from 'react-icons/fa';
 import { HiDocumentText } from 'react-icons/hi';

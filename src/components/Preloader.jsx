@@ -1,3 +1,5 @@
+"use client";
+
 // Preloader.jsx
 import React from 'react';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';

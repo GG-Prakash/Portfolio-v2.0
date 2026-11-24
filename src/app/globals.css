@@ -1,0 +1,121 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800;900&family=DM+Mono:wght@300;400;500&family=Noto+Serif:wdth,wght@62.5..100,600..800&family=Outfit:wght@300;400;500;600;700&family=Sora:wght@400;600;700;800;900&family=Syne:wght@800&display=swap');
+@import "tailwindcss";
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: "Outfit", sans-serif;
+    overflow-x: hidden;
+    @apply bg-white text-gray-800 antialiased selection:bg-[#F5C200]/40 selection:text-black;
+}
+
+/* Selected Work folders: hover / focus lift (v3 design) */
+.fx .fx-icon,
+.fx .fx-paper,
+.fx .fx-front,
+.fx .fx-arrow {
+    transition: transform .55s cubic-bezier(.22, 1, .36, 1), filter .45s ease;
+}
+.fx .fx-paper,
+.fx .fx-front {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+}
+.fx:hover .fx-icon,
+.fx:focus-visible .fx-icon {
+    transform: translateY(-6px);
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .06)) drop-shadow(0 26px 30px rgba(0, 0, 0, .18)) !important;
+}
+.fx:hover .fx-paper,
+.fx:focus-visible .fx-paper { transform: translateY(-4px); }
+.fx .fx-back { transition: fill .35s ease; }
+.fx:hover .fx-back,
+.fx:focus-visible .fx-back { fill: #F5C200; }
+.fx .fx-d1,
+.fx .fx-d2,
+.fx .fx-d3 {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transition: transform .55s cubic-bezier(.22, 1, .36, 1);
+}
+.fx .fx-d1 { transform: rotate(-8deg); }
+.fx .fx-d3 { transform: rotate(8deg); }
+.fx:hover .fx-d1,
+.fx:focus-visible .fx-d1 { transform: translate(-16px, -14px) rotate(-12deg); }
+.fx:hover .fx-d2,
+.fx:focus-visible .fx-d2 { transform: translateY(-24px); }
+.fx:hover .fx-d3,
+.fx:focus-visible .fx-d3 { transform: translate(16px, -14px) rotate(12deg); }
+.fx:hover .fx-front,
+.fx:focus-visible .fx-front { transform: scaleY(.9) skewX(-4deg); }
+.fx .fx-arrow {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+}
+.fx:hover .fx-arrow,
+.fx:focus-visible .fx-arrow { transform: translate(2px, -2px) scale(1.08); }
+.fx:focus-visible { outline: 2px solid #000; outline-offset: 6px; border-radius: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .fx * { transition: none !important; }
+}
+
+.title {
+    @apply md:text-5xl text-4xl font-bold text-white w-full mb-6 tracking-tight;
+}
+
+.section {
+    @apply w-full py-20 px-4 md:px-10 scroll-mt-[50px];
+}
+
+.sectioneven {
+    @apply w-full py-20 px-4 md:px-10 scroll-mt-[50px] bg-slate-900/30;
+}
+
+.clr {
+    @apply bg-cyan-500;
+}
+
+.logos {
+    @apply group-hover:text-cyan-400 text-slate-400 w-8 h-8 max-md:w-6 max-md:h-6 transition-colors duration-300;
+}
+
+.underline {
+    text-decoration: underline;
+    text-decoration-color: theme('colors.cyan.500');
+    text-underline-offset: 10px;
+}
+
+.truncated {
+    @apply line-clamp-3;
+}
+
+/* Modern Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #ffffff;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #d6d3c8;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #F0C020;
+}
+
+/* Glassmorphism utilities */
+.glass-panel {
+    @apply bg-slate-900/60 backdrop-blur-xl border border-white/5 shadow-2xl;
+}
+
+.glass-card {
+    @apply bg-slate-800/40 backdrop-blur-md border border-white/10 hover:border-cyan-500/20 shadow-md shadow-black/10 hover:shadow-xl hover:shadow-cyan-500/15 transition-all duration-500;
+}
