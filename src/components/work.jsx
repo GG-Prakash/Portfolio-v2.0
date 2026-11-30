@@ -9,7 +9,7 @@ import {
   Rocket,
 } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
-import { motion, useSpring, useTransform, useScroll, animate } from "framer-motion";
+import { gsap, useGSAP, prefersReducedMotion, revealOnScroll } from "@/lib/gsap";
 
 const cards = [
   {
@@ -191,7 +191,7 @@ function DiagonalSlashLines({ cardBg }) {
   );
 }
 
-function ProcessCard({ card, isRevealed }) {
+function ProcessCard({ card }) {
   const ref = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
 
@@ -291,22 +291,7 @@ function ProcessCard({ card, isRevealed }) {
       : "drop-shadow(0 20px 40px rgba(0, 0, 0, 0.08))";
 
   return (
-    <motion.div
-      className="relative flex-shrink-0"
-      style={{ filter: shadowFilter }}
-      initial={{ x: 120, opacity: 0 }}
-      animate={
-        isRevealed
-          ? { x: 0, opacity: 1 }
-          : { x: 120, opacity: 0 }
-      }
-      transition={{
-        type: "spring",
-        stiffness: 80,
-        damping: 18,
-        mass: 1,
-      }}
-    >
+    <div data-process-card className="relative flex-shrink-0" style={{ filter: shadowFilter }}>
       <div
         ref={ref}
         className={`relative w-[220px] ${card.height} ${card.bg} ${card.text} overflow-hidden`}
@@ -419,7 +404,7 @@ function ProcessCard({ card, isRevealed }) {
             );
           })}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -431,40 +416,40 @@ export default function Work() {
   const TOTAL_CARDS = cards.length;
 
   const containerRef = useRef(null);
-  const [revealedCount, setRevealedCount] = useState(0);
 
-  // We need the section to be sticky while cards reveal, then release.
+  // The inner panel is sticky while cards reveal, then releases.
   // Total scroll budget: STEP * TOTAL_CARDS px of "pinned" scrolling.
   const scrollHeight = `calc(100vh + ${STEP * TOTAL_CARDS}px)`;
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      const container = containerRef.current;
 
-    const handleScroll = () => {
-      const rect = container.getBoundingClientRect();
-      // rect.top goes negative as we scroll past the container's natural top.
-      // When rect.top === 0: we're exactly at the section's top.
-      // We start revealing cards as soon as the section sticks (rect.top <= 0).
-      const scrolledPast = -rect.top; // positive when scrolled into the sticky zone
+      revealOnScroll(container.querySelectorAll("[data-heading]"), { y: 20, duration: 0.5, stagger: 0.1, start: "top bottom" });
 
-      if (scrolledPast < 0) {
-        setRevealedCount(0);
-        return;
-      }
-
-      // Each STEP px reveals one more card
-      const count = Math.min(
-        TOTAL_CARDS,
-        Math.floor(scrolledPast / STEP) + 1
-      );
-      setRevealedCount(count);
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll(); // run once on mount
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+      // Card i slides in once the section has been pinned for i * STEP px,
+      // and slides back out when scrolling up past that point.
+      gsap.utils.toArray("[data-process-card]", container).forEach((el, i) => {
+        gsap.fromTo(
+          el,
+          { x: 120, opacity: 0 },
+          {
+            x: 0,
+            opacity: 1,
+            duration: 0.9,
+            ease: "back.out(1.3)",
+            scrollTrigger: {
+              trigger: container,
+              start: `top+=${i * STEP} top`,
+              toggleActions: "play none none reverse",
+            },
+          }
+        );
+      });
+    },
+    { scope: containerRef }
+  );
 
   return (
     // Outer container: tall enough to absorb the sticky scroll budget
@@ -478,34 +463,18 @@ export default function Work() {
         <div className="max-w-[1400px] mx-auto px-8 w-full">
           {/* Heading */}
           <div className="mb-20 text-center">
-            <motion.p
-              className="text-[#F0C020] uppercase tracking-[4px] text-sm font-semibold"
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5 }}
-            >
+            <p data-heading className="text-[#F0C020] uppercase tracking-[4px] text-sm font-semibold">
               Process
-            </motion.p>
-            <motion.h2
-              className="text-black text-6xl font-bold mt-4"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-            >
+            </p>
+            <h2 data-heading className="text-black text-6xl font-bold mt-4">
               How I <span className="text-[#F0C020]">Work</span> ?
-            </motion.h2>
+            </h2>
           </div>
 
           {/* Cards row */}
           <div className="flex gap-8 items-end justify-center flex-wrap xl:flex-nowrap">
-            {cards.map((card, index) => (
-              <ProcessCard
-                key={card.id}
-                card={card}
-                isRevealed={index < revealedCount}
-              />
+            {cards.map((card) => (
+              <ProcessCard key={card.id} card={card} />
             ))}
           </div>
 

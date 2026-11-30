@@ -8,7 +8,6 @@ const NAV = [
 ];
 
 const SOCIAL = [
-  { href: "https://wa.me/919384707189", label: "WhatsApp" },
   { href: "mailto:mailofggprakash@gmail.com", label: "Email" },
   { href: "https://www.linkedin.com/in/gg-prakash", label: "LinkedIn" },
   { href: "https://github.com/GG-Prakash", label: "GitHub" },

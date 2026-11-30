@@ -1,6 +1,8 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useRef } from "react";
+import { useGSAP, revealOnScroll } from "@/lib/gsap";
+import { Card, CardContent } from "@/components/ui/card";
 
 const CLIENTS = [
   {
@@ -39,6 +41,10 @@ const CLIENTS = [
 ];
 
 export default function Clients() {
+  const grid = useRef(null);
+
+  useGSAP(() => revealOnScroll(grid.current.children), { scope: grid });
+
   return (
     <section
       id="clients"
@@ -62,25 +68,23 @@ export default function Clients() {
           </h2>
           <p className="mt-[18px] mb-0 text-[19px] text-[#666]">Businesses where the website has to earn its keep.</p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {CLIENTS.map((c, i) => (
-            <motion.div
+        <div ref={grid} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {CLIENTS.map((c) => (
+            <Card
               key={c.tag}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.6, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="flex flex-col box-border px-7 py-8 rounded-3xl min-h-[300px] lg:min-h-[330px]"
+              className="gap-0 box-border px-7 py-8 rounded-3xl ring-0 text-base min-h-[300px] lg:min-h-[330px]"
               style={c.card}
             >
-              <span className="text-[12px] tracking-[2px] uppercase" style={{ fontFamily: "'DM Mono', monospace", color: c.tagColor }}>
-                {c.tag}
-              </span>
-              <h3 className="mt-[22px] mb-3.5 text-[26px] leading-[31px] font-extrabold tracking-[-0.6px]">{c.title}</h3>
-              <p className="mt-auto mb-0 pt-[18px] text-[16px] font-bold" style={{ borderTop: `1px solid ${c.rule}`, color: c.outcomeColor }}>
-                {c.outcome}
-              </p>
-            </motion.div>
+              <CardContent className="flex flex-col flex-1 p-0">
+                <span className="text-[12px] tracking-[2px] uppercase" style={{ fontFamily: "'DM Mono', monospace", color: c.tagColor }}>
+                  {c.tag}
+                </span>
+                <h3 className="mt-[22px] mb-3.5 text-[26px] leading-[31px] font-extrabold tracking-[-0.6px]">{c.title}</h3>
+                <p className="mt-auto mb-0 pt-[18px] text-[16px] font-bold" style={{ borderTop: `1px solid ${c.rule}`, color: c.outcomeColor }}>
+                  {c.outcome}
+                </p>
+              </CardContent>
+            </Card>
           ))}
         </div>
       </div>

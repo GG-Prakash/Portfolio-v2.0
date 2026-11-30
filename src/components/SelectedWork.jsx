@@ -1,14 +1,9 @@
 "use client";
 
-import { motion } from "framer-motion";
-
-/* Case-study links: replace "#" with the real URL for each one. */
-const WORK = [
-  { name: "Zentan Global", sector: "Education consultancy", href: "#" },
-  { name: "Ramraj Cotton", sector: "E-commerce", href: "#" },
-  { name: "PLUS 91 Cinemas", sector: "Film studio", href: "#" },
-  { name: "Culture of India", sector: "Commerce platform", href: "#" },
-];
+import { useRef, useState } from "react";
+import { useGSAP, revealOnScroll } from "@/lib/gsap";
+import CaseWindow from "./CaseWindow";
+import { WORK } from "./work-data";
 
 function Sheet({ x, y, accent }) {
   // One paper inside the folder, drawn at offset (x, y) from the base sheet.
@@ -83,7 +78,27 @@ function Folder({ id, name }) {
   );
 }
 
+/*
+ * Selected Work from the "v3 copy 6 final" board: one folder per industry.
+ * Opening a folder pours a case-study window out of it (see CaseWindow).
+ * A folder with a single project opens straight onto that case study.
+ */
 export default function SelectedWork() {
+  const grid = useRef(null);
+  const folders = useRef([]);
+  const [open, setOpen] = useState(null); // { cat, art } | null
+
+  useGSAP(() => revealOnScroll(grid.current.children), { scope: grid });
+
+  const openCat = (i) => setOpen({ cat: i, art: WORK[i].items.length === 1 ? 0 : null });
+  const openItem = (cat, art) => setOpen({ cat, art });
+  const getOrigin = (i) => folders.current[i]?.querySelector("svg")?.getBoundingClientRect() ?? null;
+  const onClosed = () => {
+    const i = open?.cat;
+    setOpen(null);
+    if (i != null) folders.current[i]?.focus({ preventScroll: true });
+  };
+
   return (
     <section
       id="work"
@@ -97,55 +112,44 @@ export default function SelectedWork() {
     >
       <span id="results" />
       <div className="max-w-[1280px] mx-auto">
-        <div className="flex justify-between items-start gap-10">
-          <h2 className="m-0 text-[54px] leading-[54px] lg:text-[80px] lg:leading-[78px] font-black tracking-[-2px] lg:tracking-[-3.4px] text-black">
-            Selected
-            <br />
-            <span style={{ color: "#F5C200" }}>Work.</span>
-          </h2>
-          <a
-            href="https://github.com/GG-Prakash"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 mt-3 px-3.5 py-2 rounded-full text-black no-underline text-[14px] font-bold shrink-0"
-            style={{ border: "1.5px solid #000" }}
-          >
-            GitHub ↗
-          </a>
-        </div>
+        <h2 className="m-0 text-[54px] leading-[54px] lg:text-[80px] lg:leading-[78px] font-black tracking-[-2px] lg:tracking-[-3.4px] text-black">
+          Selected
+          <br />
+          <span style={{ color: "#F5C200" }}>Work.</span>
+        </h2>
         <p className="mt-7 mb-0 max-w-[460px] text-[18px] leading-[29px] text-[#555]">
-          Client work and independent projects. Open a folder to see the decision behind each one.
+          Client work, grouped by industry. Open a folder to read the decision behind each project.
         </p>
 
-        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-7 mt-16">
+        <div ref={grid} className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-5 gap-7 lg:gap-5 mt-16">
           {WORK.map((w, i) => (
-            <motion.div
-              key={w.name}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.6, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <a href={w.href} className="fx block no-underline text-black" aria-label={`${w.name} case study`}>
+            <div key={w.title}>
+              <button
+                type="button"
+                ref={(el) => (folders.current[i] = el)}
+                className={`fx block w-full p-0 border-0 bg-transparent cursor-pointer text-left text-black ${open?.cat === i ? "fx-open" : ""}`}
+                aria-label={`Open the ${w.title} folder`}
+                aria-haspopup="dialog"
+                onClick={() => openCat(i)}
+              >
                 <div
                   className="fx-icon"
                   style={{ padding: "6px 4% 0", filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.06)) drop-shadow(0 14px 22px rgba(0,0,0,0.12))" }}
                 >
-                  <Folder id={`wf${i}`} name={w.name} />
+                  <Folder id={`wf${i}`} name={w.title} />
                 </div>
-              </a>
-              <div className="flex justify-between items-center gap-3 mt-4">
+              </button>
+              <div className="flex justify-center items-center gap-3 mt-4 text-center">
                 <span className="text-[12px] tracking-[1px] text-[#6e6e6e]" style={{ fontFamily: "'DM Mono', monospace" }}>
-                  {w.sector}
+                  {w.sub}
                 </span>
-                <a href={w.href} className="shrink-0 text-[14px] font-extrabold text-black no-underline pb-px" style={{ borderBottom: "2px solid #F5C200" }}>
-                  Case study ↗
-                </a>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
       </div>
+
+      {open && <CaseWindow cat={open.cat} art={open.art} getOrigin={getOrigin} onOpenItem={openItem} onClosed={onClosed} />}
     </section>
   );
 }

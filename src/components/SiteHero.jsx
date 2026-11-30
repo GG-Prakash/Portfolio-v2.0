@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { gsap, ScrollTrigger, useGSAP, prefersReducedMotion } from "@/lib/gsap";
+import { Button } from "@/components/ui/button";
+import { openTalk } from "@/lib/talk";
 
 /*
  * Hero from the "v3 copy 3" design board.
@@ -13,7 +15,7 @@ import { motion } from "framer-motion";
 
 const STAGE_W = 1526;
 const STAGE_H = 1008;
-const EASE = [0.22, 1, 0.36, 1];
+
 
 const LEFT_LINKS = [
   { href: "#top", label: "Home", active: true },
@@ -91,7 +93,7 @@ function NavLinks({ links }) {
 
 function ArrowIcon({ size = 14 }) {
   return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden="true" className="size-3.5" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <path d="M7 17L17 7M7 7h10v10" />
     </svg>
   );
@@ -100,30 +102,32 @@ function ArrowIcon({ size = 14 }) {
 function Ctas({ className = "", style }) {
   return (
     <div className={`flex flex-wrap justify-center gap-[14px] ${className}`} style={style}>
-      <a
-        href="#contact"
-        className="inline-flex items-center gap-3 h-14 pl-[26px] pr-2 rounded-full no-underline"
-        style={{
-          backgroundColor: "#F0C020",
-          color: "#000",
-          boxShadow: "0 10px 30px -10px rgba(240,192,32,0.6)",
-          fontFamily: "'DM Sans', sans-serif",
-          fontSize: 16,
-          fontWeight: 700,
-        }}
+      <Button
+        asChild
+        className="gap-3 h-14 pl-[26px] pr-2 rounded-full no-underline text-[16px] font-bold font-heading hover:bg-primary hover:brightness-105"
+        style={{ boxShadow: "0 10px 30px -10px rgba(240,192,32,0.6)" }}
       >
-        <span>Let&apos;s Talk Business</span>
-        <span className="flex items-center justify-center w-10 h-10 rounded-full" style={{ backgroundColor: "#000", color: "#F0C020" }}>
-          <ArrowIcon />
-        </span>
-      </a>
-      <a
-        href="#work"
-        className="inline-flex items-center h-14 px-7 rounded-full no-underline"
-        style={{ ...glass, borderRadius: 9999, color: "#000", fontFamily: "'DM Sans', sans-serif", fontSize: 16, fontWeight: 600 }}
+        <a
+          href="#contact"
+          onClick={(e) => {
+            e.preventDefault();
+            openTalk();
+          }}
+        >
+          <span>Let&apos;s Talk Business</span>
+          <span className="flex items-center justify-center w-10 h-10 rounded-full" style={{ backgroundColor: "#000", color: "#F0C020" }}>
+            <ArrowIcon />
+          </span>
+        </a>
+      </Button>
+      <Button
+        asChild
+        variant="ghost"
+        className="h-14 px-7 rounded-full no-underline text-black text-[16px] font-semibold font-heading hover:bg-white/50 hover:text-black"
+        style={{ ...glass, borderRadius: 9999 }}
       >
-        See Results
-      </a>
+        <a href="#work">See Results</a>
+      </Button>
     </div>
   );
 }
@@ -204,16 +208,12 @@ function IndustriesCard({ style, className = "" }) {
   );
 }
 
-const rise = (delay, y = 120) => ({
-  initial: { y, opacity: 0 },
-  animate: { y: 0, opacity: 1 },
-  transition: { duration: 1.2, delay, ease: EASE },
-});
 
 export default function SiteHero() {
   const [zoom, setZoom] = useState(1);
   const [stuck, setStuck] = useState(false);
   const [barW, setBarW] = useState(740);
+  const rootRef = useRef(null);
   const leftRef = useRef(null);
   const rightRef = useRef(null);
 
@@ -225,33 +225,48 @@ export default function SiteHero() {
     return () => window.removeEventListener("resize", fit);
   }, []);
 
-  // Pin the nav into a pill once it reaches the top of the viewport.
-  useEffect(() => {
-    const onScroll = () => {
-      const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
-      const next = isDesktop && window.scrollY >= 318 * Math.min(1, window.innerWidth / STAGE_W);
-      setStuck((prev) => {
-        if (next && !prev) {
-          const l = leftRef.current ? leftRef.current.offsetWidth : 300;
-          const r = rightRef.current ? rightRef.current.offsetWidth : 300;
-          setBarW(l + r + 36 + 72);
-        }
-        return next;
+  useGSAP(
+    () => {
+      // Entrance: every [data-rise] element rises in at its own offset on one timeline.
+      if (!prefersReducedMotion()) {
+        const tl = gsap.timeline({ defaults: { ease: "site" } });
+        gsap.utils.toArray("[data-rise]").forEach((el) => {
+          tl.from(
+            el,
+            { y: Number(el.dataset.y ?? 120), opacity: 0, duration: Number(el.dataset.dur ?? 1.2) },
+            Number(el.dataset.rise)
+          );
+        });
+      }
+
+      // Desktop only: pin the nav into a pill once it reaches the top of the viewport.
+      const mm = gsap.matchMedia();
+      mm.add("(min-width: 1024px)", () => {
+        const stick = (on) => {
+          if (on) {
+            const l = leftRef.current ? leftRef.current.offsetWidth : 300;
+            const r = rightRef.current ? rightRef.current.offsetWidth : 300;
+            setBarW(l + r + 36 + 72);
+          }
+          setStuck(on);
+        };
+        ScrollTrigger.create({
+          start: () => 338 * Math.min(1, window.innerWidth / STAGE_W),
+          end: "max",
+          invalidateOnRefresh: true,
+          onEnter: () => stick(true),
+          onLeaveBack: () => stick(false),
+        });
+        return () => setStuck(false);
       });
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
+    },
+    { scope: rootRef }
+  );
 
   const navTransition = "left .55s cubic-bezier(.22,1,.36,1), right .55s cubic-bezier(.22,1,.36,1), translate .55s cubic-bezier(.22,1,.36,1)";
 
   return (
-    <section id="top" className="relative w-full overflow-hidden bg-white" style={{ fontFamily: "Outfit, sans-serif" }}>
+    <section ref={rootRef} id="top" className="relative w-full overflow-hidden bg-white" style={{ fontFamily: "Outfit, sans-serif" }}>
       {/* ───────────── Desktop: scaled artboard ───────────── */}
       <div className="hidden lg:block">
         {/* sticky pill behind the nav */}
@@ -283,7 +298,7 @@ export default function SiteHero() {
             position: stuck ? "fixed" : "absolute",
             zIndex: stuck ? 1000 : 40,
             left: stuck ? "50%" : `calc(50% - ${665 * zoom}px)`,
-            top: stuck ? 18 : 336 * zoom,
+            top: stuck ? 18 : 356 * zoom,
             translate: stuck ? "calc(-100% - 18px) 0" : "0 0",
             transition: navTransition,
           }}
@@ -298,7 +313,7 @@ export default function SiteHero() {
             position: stuck ? "fixed" : "absolute",
             zIndex: stuck ? 1000 : 40,
             right: stuck ? "50%" : `calc(50% - ${669 * zoom}px)`,
-            top: stuck ? 18 : 334 * zoom,
+            top: stuck ? 18 : 354 * zoom,
             translate: stuck ? "calc(100% + 18px) 0" : "0 0",
             transition: navTransition,
           }}
@@ -309,62 +324,90 @@ export default function SiteHero() {
         <div style={{ width: STAGE_W, height: STAGE_H, margin: "0 auto", position: "relative", zoom }}>
           <div className="flex justify-center" style={{ position: "absolute", inset: 0 }}>
             {/* back word */}
-            <motion.h1
+            <h1
               aria-hidden="true"
-              {...rise(0.6, 300)}
-              transition={{ duration: 1.4, delay: 0.6, ease: EASE }}
-              style={{ ...bigWord, position: "absolute", left: 0, right: 0, top: 2, fontSize: 280, lineHeight: "420px", color: "#F0C020", zIndex: 0 }}
+              data-rise="0.6"
+              data-y="300"
+              data-dur="1.4"
+              style={{ ...bigWord, position: "absolute", left: 0, right: 0, top: 30, fontSize: 280, lineHeight: "420px", color: "#F0C020", zIndex: 0 }}
             >
               ABOUT ME
-            </motion.h1>
+            </h1>
 
             {/* banner */}
-            <motion.img
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 1 }}
+            <img
+              data-rise="0"
+              data-y="0"
+              data-dur="1"
               src="/Herobannerimage.png"
               alt="Gnanaprakash G"
-              style={{ position: "relative", zIndex: 10, display: "block", width: 740, maxWidth: 740, height: 1109, objectFit: "cover", marginTop: -110, alignSelf: "flex-start" }}
+              style={{
+                position: "relative",
+                zIndex: 10,
+                display: "block",
+                width: 740,
+                maxWidth: 740,
+                height: 1109,
+                objectFit: "cover",
+                marginTop: -110,
+                alignSelf: "flex-start",
+              }}
             />
 
-            {/* hollow front word */}
-            <motion.p
+            {/* hollow front word: masked by the photo's own silhouette so the white
+                outline only shows over the photo, never on the yellow letters */}
+            <div
               aria-hidden="true"
-              initial={{ y: 300, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 1.4, delay: 0.9, ease: EASE }}
               style={{
-                ...bigWord,
                 position: "absolute",
-                left: 0,
-                right: 0,
-                top: 2,
-                fontSize: 280,
-                lineHeight: "420px",
-                color: "transparent",
-                WebkitTextStroke: "2px #fff",
+                inset: 0,
                 zIndex: 20,
+                pointerEvents: "none",
+                WebkitMaskImage: "url(/Herobannerimage.png)",
+                maskImage: "url(/Herobannerimage.png)",
+                WebkitMaskRepeat: "no-repeat",
+                maskRepeat: "no-repeat",
+                WebkitMaskSize: "740px 1109px",
+                maskSize: "740px 1109px",
+                WebkitMaskPosition: `${(STAGE_W - 740) / 2}px -110px`,
+                maskPosition: `${(STAGE_W - 740) / 2}px -110px`,
               }}
             >
-              ABOUT ME
-            </motion.p>
+              <p
+                data-rise="0.9"
+                data-y="300"
+                data-dur="1.4"
+                style={{
+                  ...bigWord,
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  top: 30,
+                  fontSize: 280,
+                  lineHeight: "420px",
+                  color: "transparent",
+                  WebkitTextStroke: "2px #fff",
+                }}
+              >
+                ABOUT ME
+              </p>
+            </div>
           </div>
 
           {/* glass cards */}
-          <motion.div {...rise(1.2)} style={{ position: "absolute", left: "calc(50% - 483px)", top: 520, zIndex: 40 }}>
+          <div data-rise="1.2" style={{ position: "absolute", left: "calc(50% - 483px)", top: 520, zIndex: 40 }}>
             <ProjectsCard style={{ width: 270, height: 128 }} />
-          </motion.div>
-          <motion.div {...rise(1.35)} style={{ position: "absolute", left: "calc(50% - 403px)", top: 675, zIndex: 40 }}>
+          </div>
+          <div data-rise="1.35" style={{ position: "absolute", left: "calc(50% - 403px)", top: 675, zIndex: 40 }}>
             <IndustriesCard style={{ width: 190, height: 200 }} />
-          </motion.div>
-          <motion.div {...rise(1.3)} style={{ position: "absolute", left: "calc(50% + 232px)", top: 482, zIndex: 45 }}>
+          </div>
+          <div data-rise="1.3" style={{ position: "absolute", left: "calc(50% + 232px)", top: 482, zIndex: 45 }}>
             <SkillsCard style={{ width: 290 }} />
-          </motion.div>
+          </div>
 
           {/* headline */}
-          <motion.h2
-            {...rise(1.1)}
+          <h2
+            data-rise="1.1"
             style={{
               position: "absolute",
               left: "calc(50% - 180px)",
@@ -386,26 +429,26 @@ export default function SiteHero() {
             Built for
             <br />
             Business.
-          </motion.h2>
+          </h2>
 
-          <motion.div {...rise(1.5)} style={{ position: "absolute", left: 0, right: 0, top: 795, zIndex: 45 }}>
+          <div data-rise="1.5" style={{ position: "absolute", left: 0, right: 0, top: 795, zIndex: 45 }}>
             <Ctas />
-          </motion.div>
+          </div>
 
-          <motion.p
-            {...rise(1.4)}
+          <p
+            data-rise="1.4"
             style={{ position: "absolute", left: 54, top: 793, margin: 0, zIndex: 45, fontFamily: "'DM Sans', sans-serif", fontSize: 22, letterSpacing: -0.3, lineHeight: "36px", color: "#000" }}
           >
             Websites that grow revenue.
             <br />
             That&apos;s a Product.
-          </motion.p>
-          <motion.p
-            {...rise(1.4)}
+          </p>
+          <p
+            data-rise="1.4"
             style={{ position: "absolute", right: 25, top: 740, width: 430, margin: 0, zIndex: 45, fontFamily: "'DM Sans', sans-serif", fontSize: 23, letterSpacing: -0.3, lineHeight: "37px", color: "#000" }}
           >
             I find what&apos;s blocking growth, plan the smallest fix that moves the number, and ship it fast.
-          </motion.p>
+          </p>
 
           <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 100, zIndex: 30, pointerEvents: "none", backgroundImage: "linear-gradient(to top, #fff 0%, rgba(255,255,255,0) 100%)" }} />
         </div>
@@ -418,15 +461,14 @@ export default function SiteHero() {
         </nav>
 
         <div className="relative mt-6 flex justify-center">
-          <motion.h1
+          <h1
             aria-hidden="true"
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ duration: 1.2, delay: 0.3, ease: EASE }}
+            data-rise="0.3"
+            data-y="80"
             style={{ ...bigWord, position: "absolute", left: 0, right: 0, top: 0, fontSize: "18.5vw", lineHeight: 1.3, color: "#F0C020" }}
           >
             ABOUT ME
-          </motion.h1>
+          </h1>
           <img src="/Herobannerimage.png" alt="Gnanaprakash G" className="relative z-10 block w-full max-w-[520px] object-cover" />
           <p
             aria-hidden="true"
