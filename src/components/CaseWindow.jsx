@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { prefersReducedMotion } from "@/lib/gsap";
-import { openTalk } from "@/lib/talk";
+import TalkPopup from "./TalkPopup";
 import { Avatar } from "./ContactSection";
 import { WORK } from "./work-data";
 
@@ -276,11 +276,59 @@ function MockAfter({ m }) {
 
 const capLabel = { ...mono, fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase" };
 
+/* ───────────── sidebar toggle ───────────── */
+
+// Matches the 760px breakpoint in globals.css where the sidebar becomes a drawer.
+const MOBILE_Q = "(max-width: 760px)";
+const subscribeMobile = (cb) => {
+  const mq = window.matchMedia(MOBILE_Q);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+const useIsMobile = () =>
+  useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_Q).matches, () => false);
+
+const iconProps = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" };
+
+function ChatIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...iconProps}>
+      <path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.6A8.4 8.4 0 1 1 21 11.5z" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" {...iconProps}>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}
+
+function ChevronIcon({ open }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...iconProps} className="cw-chev" style={{ rotate: open ? "180deg" : "0deg" }}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+function SidebarIcon({ open }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="2.5" y="3.5" width="15" height="13" rx="3" stroke="currentColor" strokeWidth="1.6" />
+      <line x1="12.5" y1="3.5" x2="12.5" y2="16.5" stroke="currentColor" strokeWidth="1.6" />
+      <rect className="cw-toggle-fill" x="13.3" y="4.3" width="3.4" height="11.4" rx="1.6" fill="currentColor" style={{ opacity: open ? 1 : 0 }} />
+    </svg>
+  );
+}
+
 /* ───────────── views ───────────── */
 
 function Guide({ cat, catIdx, link, setLink, onOpenItem, onContact }) {
   return (
-    <div className="cw-guide relative flex flex-col justify-center box-border min-h-full max-w-[680px] pt-2 pb-6">
+    <div className="cw-guide relative flex flex-col justify-center box-border min-h-full max-w-[680px] mx-auto pt-2 pb-6">
       <h1 className="m-0 text-[44px] leading-[52px] font-black tracking-[-1.8px] text-black">
         {cat.welcome[0]}
         <span className="px-1" style={{ backgroundImage: "linear-gradient(transparent 62%, rgba(245,194,0,0.55) 62%)", WebkitBoxDecorationBreak: "clone", boxDecorationBreak: "clone" }}>
@@ -333,7 +381,7 @@ function Guide({ cat, catIdx, link, setLink, onOpenItem, onContact }) {
 
 function Article({ art, next, onNext, onContact }) {
   return (
-    <div className="relative max-w-[680px]">
+    <div className="relative max-w-[680px] mx-auto">
       <h1 className="cw-title m-0 text-[60px] leading-[62px] font-black tracking-[-2.6px] text-black">{art.title}</h1>
       <p className="flex flex-wrap items-center gap-3.5 mt-3.5 mb-0 text-[12px] tracking-[2px] uppercase text-[#767676]" style={mono}>
         <span>{art.status}</span>
@@ -418,7 +466,7 @@ function Article({ art, next, onNext, onContact }) {
           style={{ font: "inherit", fontSize: 15, fontWeight: 800, backgroundColor: "#F0C020" }}
           onClick={onContact}
         >
-          Let&apos;s Talk <span aria-hidden="true">↗</span>
+          <ChatIcon /> Let&apos;s Talk
         </button>
       </div>
 
@@ -448,6 +496,22 @@ export default function CaseWindow({ cat: ci, art: ai, getOrigin, onOpenItem, on
   const closingRef = useRef(false);
   const [titleOn, setTitleOn] = useState(false);
   const [link, setLink] = useState(null);
+  const [talk, setTalk] = useState(null); // null | prefill string while the contact popup is open
+  // Sidebar: open by default on desktop, closed (drawer) by default on mobile.
+  const isMobile = useIsMobile();
+  const [deskNav, setDeskNav] = useState(true);
+  const [mobNav, setMobNav] = useState(false);
+  const navOpen = isMobile ? mobNav : deskNav;
+  const toggleNav = () => (isMobile ? setMobNav((v) => !v) : setDeskNav((v) => !v));
+  const [folderMenu, setFolderMenu] = useState(false);
+  // Same rule as opening a folder from the grid: a one-project folder opens on
+  // that story, otherwise on the folder's guide.
+  const switchFolder = (k) => {
+    setFolderMenu(false);
+    if (k === ci) return;
+    if (isMobile) setMobNav(false);
+    onOpenItem(k, WORK[k].items.length === 1 ? 0 : null);
+  };
 
   const cat = WORK[ci];
   const art = ai === null ? null : cat.items[ai];
@@ -499,14 +563,19 @@ export default function CaseWindow({ cat: ci, art: ai, getOrigin, onOpenItem, on
     );
   };
 
-  // Close, then open the contact form, pre-filled with the story being read.
-  const goContact = () => {
-    const prefill = art ? `About the ${art.title} story: ` : "";
-    close(() => openTalk(prefill));
-  };
+  // Open the contact popup on top of the story (the window stays open),
+  // pre-filled with the story being read.
+  const goContact = () => setTalk(art ? `About the ${art.title} story: ` : "");
 
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && close();
+    // Escape closes the popup first, then the folder menu, then the mobile drawer, then the window.
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (talk !== null) setTalk(null);
+      else if (folderMenu) setFolderMenu(false);
+      else if (isMobile && mobNav) setMobNav(false);
+      else close();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
@@ -530,7 +599,7 @@ export default function CaseWindow({ cat: ci, art: ai, getOrigin, onOpenItem, on
         aria-modal="true"
         aria-label={`${cat.title} folder`}
         tabIndex={-1}
-        className="cw-win fixed left-1/2 top-1/2 z-[2001] box-border flex flex-col overflow-hidden rounded-[22px] bg-white text-[#111] outline-none"
+        className={`cw-win ${navOpen ? "nav-open" : "nav-closed"} fixed left-1/2 top-1/2 z-[2001] box-border flex flex-col overflow-hidden rounded-[22px] bg-white text-[#111] outline-none`}
         style={{
           width: "min(1200px, calc(100vw - 96px))",
           height: "min(1040px, calc(100dvh - 40px))",
@@ -540,10 +609,7 @@ export default function CaseWindow({ cat: ci, art: ai, getOrigin, onOpenItem, on
         }}
       >
         <header className="relative shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-4 box-border h-[60px] pl-4 pr-3 bg-white" style={{ borderBottom: `1px solid ${RULE}` }}>
-          <button type="button" className="cw-back justify-self-start inline-flex items-center gap-2 min-h-10 pl-2.5 pr-3.5 rounded-full border-0 bg-transparent cursor-pointer text-[14px] font-extrabold text-black" style={{ font: "inherit", fontSize: 14, fontWeight: 800 }} onClick={() => close()}>
-            <span aria-hidden="true" className="cw-back-arrow text-[16px]">←</span>
-            All work
-          </button>
+          <span aria-hidden="true" />
           <div
             aria-live="polite"
             className="min-w-0 max-w-[46vw] overflow-hidden text-ellipsis whitespace-nowrap text-[15px] font-extrabold tracking-[-0.2px] text-black"
@@ -553,7 +619,29 @@ export default function CaseWindow({ cat: ci, art: ai, getOrigin, onOpenItem, on
           </div>
           <div className="justify-self-end flex items-center gap-1.5">
             <button type="button" className="cw-talk inline-flex items-center gap-2 min-h-10 px-4 rounded-full border-0 cursor-pointer text-black" style={{ font: "inherit", fontSize: 14, fontWeight: 800, backgroundColor: "#F5C200" }} onClick={goContact}>
-              Let&apos;s talk<span aria-hidden="true">↗</span>
+              <ChatIcon />
+              Let&apos;s talk
+            </button>
+            <button
+              type="button"
+              className="cw-toggle inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full border-0 bg-transparent cursor-pointer text-black"
+              aria-label={navOpen ? "Hide project list" : "Show project list"}
+              aria-expanded={navOpen}
+              aria-controls="cw-nav"
+              title={navOpen ? "Hide project list" : "Show project list"}
+              onClick={toggleNav}
+            >
+              <SidebarIcon open={navOpen} />
+            </button>
+            <span aria-hidden="true" className="w-px h-[22px] mx-1" style={{ backgroundColor: RULE }} />
+            <button
+              type="button"
+              className="cw-close inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full border-0 bg-transparent cursor-pointer text-black"
+              aria-label="Close"
+              title="Close (Esc)"
+              onClick={() => close()}
+            >
+              <CloseIcon />
             </button>
           </div>
           <div aria-hidden="true" className="absolute left-0 right-0 -bottom-px h-0.5">
@@ -561,9 +649,46 @@ export default function CaseWindow({ cat: ci, art: ai, getOrigin, onOpenItem, on
           </div>
         </header>
 
-        <div className="flex flex-wrap flex-auto min-h-0">
-          <nav aria-label={`Projects in ${cat.title}`} className="cw-nav box-border max-h-full overflow-y-auto px-3.5 pt-7 pb-6" style={{ flex: "0 0 240px", backgroundColor: "#FCFBF8", borderRight: `1px solid ${RULE}` }}>
-            <div className="px-2.5 pb-4 text-[20px] leading-6 font-black tracking-[-0.4px] text-black">{cat.title}</div>
+        <div className="cw-body relative flex flex-auto min-h-0">
+          {isMobile && mobNav && (
+            <button type="button" className="cw-nav-scrim absolute inset-0 z-[4] block p-0 border-0 cursor-default" style={{ backgroundColor: "rgba(17,17,17,0.18)" }} aria-label="Hide project list" tabIndex={-1} onClick={() => setMobNav(false)} />
+          )}
+          <nav id="cw-nav" aria-label={`Projects in ${cat.title}`} className="cw-nav box-border overflow-hidden" style={{ backgroundColor: "#FCFBF8", borderLeft: `1px solid ${RULE}` }}>
+            <div className="cw-nav-in box-border h-full overflow-y-auto px-3.5 pt-7 pb-6">
+            <div className="pb-4">
+              <button
+                type="button"
+                className="cw-folder flex items-center justify-between gap-2 box-border w-full h-11 pl-3 pr-2.5 rounded-xl cursor-pointer bg-white text-left text-black"
+                style={{ font: "inherit", border: "1px solid #E6E4DC" }}
+                aria-expanded={folderMenu}
+                aria-controls="cw-folders"
+                onClick={() => setFolderMenu((v) => !v)}
+              >
+                <span className="min-w-0 truncate text-[17px] leading-6 font-black tracking-[-0.3px]">{cat.title}</span>
+                <ChevronIcon open={folderMenu} />
+              </button>
+              {folderMenu && (
+                <ul id="cw-folders" aria-label="Switch folder" className="cw-folders mt-1.5 mb-0 p-1 list-none rounded-xl bg-white" style={{ border: "1px solid #E6E4DC", boxShadow: "0 14px 30px -18px rgba(0,0,0,0.3)" }}>
+                  {WORK.map((w, k) => (
+                    <li key={w.title}>
+                      <button
+                        type="button"
+                        className="cw-folder-opt flex items-center justify-between gap-2 box-border w-full px-2.5 py-2 border-0 rounded-lg cursor-pointer bg-transparent text-left text-[14px] leading-5 font-bold text-[#222]"
+                        style={{ font: "inherit", fontSize: 14, fontWeight: k === ci ? 800 : 700 }}
+                        aria-current={k === ci ? "true" : undefined}
+                        onClick={() => switchFolder(k)}
+                      >
+                        <span className="flex flex-col min-w-0">
+                          <span className="truncate">{w.title}</span>
+                          <span className="truncate text-[12px] leading-4 font-medium text-[#767676]">{w.sub}</span>
+                        </span>
+                        {k === ci && <span aria-hidden="true" className="shrink-0 w-1.5 h-1.5 rounded-full" style={{ backgroundColor: "#F5C200" }} />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <div className="flex flex-col gap-0.5">
               {cat.items.map((it, j) => {
                 const cur = j === ai;
@@ -576,16 +701,20 @@ export default function CaseWindow({ cat: ci, art: ai, getOrigin, onOpenItem, on
                     aria-current={cur ? "true" : undefined}
                     onMouseEnter={() => setLink({ from: "item", k: j })}
                     onMouseLeave={() => setLink(null)}
-                    onClick={() => onOpenItem(ci, j)}
+                    onClick={() => {
+                      if (isMobile) setMobNav(false);
+                      onOpenItem(ci, j);
+                    }}
                   >
                     {it.title}
                   </button>
                 );
               })}
             </div>
+            </div>
           </nav>
 
-          <article ref={paneRef} onScroll={onPaneScroll} className="cw-pane relative min-w-0 box-border max-h-full overflow-y-auto px-16 pt-14 pb-[72px] bg-white" style={{ flex: "999 1 420px" }}>
+          <article ref={paneRef} onScroll={onPaneScroll} className="cw-pane relative min-w-0 box-border max-h-full overflow-y-auto px-16 pt-14 pb-[72px] bg-white" style={{ flex: "1 1 0%" }}>
             <div
               aria-hidden="true"
               className="absolute left-0 right-0 top-0 h-80 pointer-events-none"
@@ -604,6 +733,7 @@ export default function CaseWindow({ cat: ci, art: ai, getOrigin, onOpenItem, on
           </article>
         </div>
       </div>
+      {talk !== null && <TalkPopup prefill={talk} onClose={() => setTalk(null)} />}
     </>,
     document.body
   );

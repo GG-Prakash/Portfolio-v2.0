@@ -72,10 +72,54 @@ body {
 .cw-item:hover { background-color: #F6F3EA !important; }
 .cw-item[aria-current="true"]:hover,
 .cw-item.is-linked { background-color: #FFF6D6 !important; }
-.cw-back { transition: background-color .2s ease; }
-.cw-back:hover { background-color: #F4F2EC; }
-.cw-back-arrow { display: inline-block; transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
-.cw-back:hover .cw-back-arrow { transform: translateX(-3px); }
+/* Sidebar (right side): on desktop its width animates 240px <-> 0 and the story
+   pane (flex: 1) grows/shrinks with it. The list itself is pinned to the right
+   edge at a fixed width and slides + fades out, so it's never cut off mid-way
+   and is fully gone (visibility: hidden) once the collapse ends.
+   On mobile it becomes a drawer over the story. */
+.cw-nav {
+    order: 2;
+    position: relative;
+    flex: 0 0 auto;
+    width: 240px;
+    /* inherit, not visible: the genie open/close hides the real window with
+       visibility:hidden, and an explicit "visible" here would punch through it. */
+    visibility: inherit;
+    transition: width .42s cubic-bezier(.22, 1, .36, 1), border-color .25s ease, visibility 0s linear 0s;
+}
+.cw-nav-in {
+    position: absolute; top: 0; right: 0; bottom: 0;
+    width: 240px;
+    transition: transform .42s cubic-bezier(.22, 1, .36, 1), opacity .3s ease;
+}
+.cw-win.nav-closed .cw-nav {
+    width: 0;
+    border-left-color: transparent !important;
+    visibility: hidden;
+    transition: width .42s cubic-bezier(.22, 1, .36, 1), border-color .25s ease, visibility 0s linear .42s;
+}
+.cw-win.nav-closed .cw-nav-in { transform: translateX(48px); opacity: 0; transition: transform .42s cubic-bezier(.22, 1, .36, 1), opacity .2s ease; }
+@media (prefers-reduced-motion: reduce) {
+    .cw-nav, .cw-nav-in, .cw-win.nav-closed .cw-nav, .cw-win.nav-closed .cw-nav-in { transition: none !important; }
+}
+.cw-toggle { transition: background-color .2s ease; }
+.cw-toggle:hover { background-color: #F4F2EC; }
+.cw-toggle:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+.cw-toggle-fill { transition: opacity .25s ease; }
+@keyframes cwNavScrim { from { opacity: 0; } to { opacity: 1; } }
+.cw-nav-scrim { animation: cwNavScrim .25s ease-out; }
+.cw-close { transition: background-color .2s ease; }
+.cw-close:hover { background-color: #F4F2EC; }
+.cw-close:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+/* Folder switcher at the top of the sidebar */
+.cw-folder { transition: border-color .2s ease; }
+.cw-folder:hover { border-color: #CFCAB9 !important; }
+.cw-folder:focus-visible, .cw-folder-opt:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+.cw-chev { flex: none; color: #555; transition: rotate .25s cubic-bezier(.22, 1, .36, 1); }
+.cw-folder-opt { transition: background-color .2s ease; }
+.cw-folder-opt:hover, .cw-folder-opt[aria-current="true"] { background-color: #FFF6D6; }
+@keyframes cwMenuIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.cw-folders { animation: cwMenuIn .2s cubic-bezier(.22, 1, .36, 1); }
 .cw-talk { transition: transform .25s cubic-bezier(.22, 1, .36, 1), box-shadow .25s ease; }
 .cw-talk:hover { transform: translateY(-1px); box-shadow: 0 8px 18px -10px rgba(160, 122, 0, .6); }
 .cw-visit { transition: border-color .2s ease; }
@@ -106,7 +150,22 @@ body {
     .cw-q-text { font-size: 20px !important; line-height: 26px !important; }
     .cw-q-res { display: none; }
     .cw-pane { padding: 32px 22px 48px !important; }
-    .cw-nav { flex-basis: 100% !important; max-height: 220px !important; border-right: 0 !important; border-bottom: 1px solid #ECEAE3; }
+    .cw-nav,
+    .cw-win.nav-closed .cw-nav {
+        position: absolute; right: 0; top: 0; bottom: 0; z-index: 5;
+        width: min(280px, 85%);
+    }
+    .cw-nav {
+        transform: translateX(100%);
+        transition: transform .38s cubic-bezier(.22, 1, .36, 1), box-shadow .38s ease, visibility 0s linear 0s;
+    }
+    .cw-nav-in,
+    .cw-win.nav-closed .cw-nav-in { position: static; width: 100%; transform: none; opacity: 1; transition: none; }
+    .cw-win.nav-open .cw-nav { transform: none; box-shadow: -18px 0 40px -24px rgba(0, 0, 0, .35); }
+    .cw-win.nav-closed .cw-nav {
+        transform: translateX(100%);
+        transition: transform .38s cubic-bezier(.22, 1, .36, 1), box-shadow .38s ease, visibility 0s linear .38s;
+    }
     .cw-pane h1.cw-title { font-size: 42px !important; line-height: 46px !important; }
     .cw-pane dl { grid-template-columns: 1fr !important; row-gap: 14px; }
     .cw-ba { flex-direction: column; }
@@ -123,6 +182,9 @@ body {
 
 /* Contact: conversational "Let's Talk" (v3 copy 6 · L sidebar · Let's talk) */
 .ct-q { display: inline-block; width: fit-content; padding: 10px 16px; border-radius: 14px 14px 14px 4px; background-color: #FFF6D6; font-size: 15px; line-height: 21px; font-weight: 600; color: #111; }
+/* A bubble set in body text (.t-body sizes); needed because .ct-q above sits outside the layers and would win. */
+.ct-q.ct-q-body { padding: 12px 20px; font-size: 19px; line-height: 31px; font-weight: 500; letter-spacing: -0.2px; color: #1a1a1a; }
+@media (min-width: 1024px) { .ct-q.ct-q-body { font-size: 24px; line-height: 38px; } }
 .ct-btn { transition: transform .25s cubic-bezier(.22, 1, .36, 1), box-shadow .25s ease, background-color .2s ease; }
 .ct-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -14px rgba(160, 122, 0, .7); background-color: #FFD21F !important; }
 .ct-btn:disabled { opacity: .6; cursor: default; transform: none; }
@@ -139,7 +201,6 @@ body {
 .ct-pbtn { visibility: hidden; }
 .ct-pbtn.on { visibility: visible; }
 /* The Let's Talk button pops in like a chat bubble, from its bottom-left corner. */
-.ct-tbtn { border-radius: 16px; }
 .ct-pbtn .ct-btn { transform-origin: 0 100%; }
 .ct-pbtn.on .ct-btn { animation: ctPop .35s cubic-bezier(.175, .885, .32, 1.275) backwards; }
 .ct-lbl { display: inline-flex; align-items: center; }
@@ -157,8 +218,110 @@ body {
 .ct-roll .ct-w > span { animation: ctRoll .45s cubic-bezier(.25, .46, .45, .94) var(--d, 0s) both; }
 @media (max-width: 640px) { .ct-btn { width: 100%; } }
 
+/*
+ * Type scale for every section after the hero (Intro, Selected Work, Contact, FAQ).
+ * One style per role, so the same kind of text looks the same everywhere.
+ * No margins here: spacing stays with each section. In @layer components so a
+ * Tailwind utility on the element (e.g. a colour or max-width) still wins.
+ *
+ *   .t-eyebrow    section label above a heading   DM Mono 13 / 4px tracking / gold
+ *   Heading sizes follow their job, with big jumps between them:
+ *     the CTA (Contact) is huge to stop the scroll where the sale happens  → .t-display
+ *     every section title shares one size so the page feels ordered        → .t-h2
+ *     card headings (FAQ questions) are small, for reading the details     → body size, bold
+ *   .t-h2 and .t-body sizes are taken from the Intro ("about") section.
+ *   .t-h2         section heading                 DM Sans 900, 44 → 60 → 72, -0.04em
+ *   .t-display    the one oversized heading (Contact), fluid 34 → 116
+ *   .t-hl         yellow word(s) inside a heading
+ *   .t-statement  Intro's single big statement paragraph
+ *   .t-body       every normal paragraph and sub-heading line, 500, 19/31 → 24/38 / #1a1a1a
+ *   .t-small      footnotes, meta, footer text, 14 / #6e6e6e
+ *   .t-label      small mono tags and status lines, 12 / 2px tracking, uppercase
+ */
+@layer components {
+    .t-eyebrow { font-family: "DM Mono", monospace; font-size: 13px; line-height: 20px; letter-spacing: 4px; text-transform: uppercase; color: #8A6A00; }
+    .t-h2 { font-family: "DM Sans", sans-serif; font-weight: 900; font-size: 44px; line-height: 48px; letter-spacing: -0.04em; color: #000; }
+    /* Fluid so the longest Contact line ("What's Holding") always fits: 34px on small phones, 116px from ~1220px wide. */
+    .t-display { font-family: "DM Sans", sans-serif; font-weight: 900; font-size: clamp(34px, 9.5vw, 116px); line-height: .95; letter-spacing: -0.045em; color: #000; }
+    .t-hl { color: #F5C200; }
+    .t-statement { font-family: "DM Sans", sans-serif; font-weight: 500; font-size: 21px; line-height: 33px; letter-spacing: -0.015em; color: #111; }
+    .t-body { font-family: "DM Sans", sans-serif; font-weight: 500; font-size: 19px; line-height: 31px; letter-spacing: -0.2px; color: #1a1a1a; }
+    .t-small { font-family: "DM Sans", sans-serif; font-size: 14px; line-height: 22px; color: #6e6e6e; }
+    .t-label { font-family: "DM Mono", monospace; font-size: 12px; line-height: 18px; letter-spacing: 2px; text-transform: uppercase; color: #6e6e6e; }
+
+    @media (min-width: 640px) {
+        .t-h2 { font-size: 60px; line-height: 64px; }
+    }
+    @media (min-width: 1024px) {
+        .t-h2 { font-size: 72px; line-height: 74px; }
+        .t-body { font-size: 24px; line-height: 38px; }
+        .t-statement { font-size: 26px; line-height: 40px; }
+    }
+}
+
+/* Hero nav, initial (not sticky) stage: a thin vertical divider between items, drawn as a
+   pseudo-element centred in the gap so link widths don't change. --nav-gap is the gap
+   between links; .is-stuck fades the dividers out when the nav becomes the sticky pill. */
+.nav-div a { position: relative; }
+.nav-div a + a::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(var(--nav-gap, 36px) / -2 - 0.75px);
+    width: 1.5px;
+    height: 14px;
+    transform: translateY(-50%);
+    background-color: #000;
+    opacity: .55;
+    transition: opacity .3s ease;
+    pointer-events: none;
+}
+.nav-div.is-stuck a + a::before { opacity: 0; }
+
+/* Hero nav on phones/tablets: 13px so all five links fit on one row; 15px from 640px. */
+.mnav { --nav-gap: 20px; column-gap: var(--nav-gap) !important; }
+.mnav a { font-size: 13px !important; white-space: nowrap; }
+@media (min-width: 640px) { .mnav { --nav-gap: 28px; } .mnav a { font-size: 15px !important; } }
+/* very small phones (< 380px): a touch smaller so the sticky pill still fits all five */
+@media (max-width: 379px) { .mnav { --nav-gap: 14px; } .mnav a { font-size: 12px !important; letter-spacing: .8px; } }
+
+/* FAQ cards: no borders and no colour changes. Opening turns the "+" into "−": the vertical bar rotates 90° clockwise
+   about the centre onto the horizontal one. */
+.faq-item {
+    /* frosted glass: see-through, the grid behind is blurred, a light sheen from the top-left */
+    background: linear-gradient(135deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .18) 100%);
+    -webkit-backdrop-filter: blur(6px) saturate(160%);
+    backdrop-filter: blur(6px) saturate(160%);
+    box-shadow: 0 12px 32px -20px rgba(0, 0, 0, .35);
+}
+.faq-btn:focus-visible { outline: 2px solid #000; outline-offset: 4px; }
+.faq-go { color: #000; transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
+.faq-go:hover,
+.faq-btn:focus-visible .faq-go { transform: scale(1.08); }
+.faq-v { transform-origin: 12px 12px; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+.faq-item.is-open .faq-v { transform: rotate(90deg); }
+/* Hover lift. Uses the `translate` property, not `transform`, because GSAP's scroll reveal leaves an inline transform on the card. */
+.faq-item {
+    transition: translate .45s cubic-bezier(.22, 1, .36, 1), box-shadow .45s cubic-bezier(.22, 1, .36, 1);
+}
+@media (hover: hover) {
+    .faq-item:hover { translate: 0 -3px; box-shadow: 0 18px 38px -20px rgba(0, 0, 0, .45); }
+}
+/* The icon box turns half a turn as the "+" becomes "−" */
+.faq-go svg { transition: transform .6s cubic-bezier(.22, 1, .36, 1); }
+.faq-item.is-open .faq-go svg { transform: rotate(180deg); }
+/* Answer: closing fades it out fast; opening lets the panel start growing, then the text rises in */
+.faq-a { opacity: 0; transform: translateY(-10px); transition: opacity .2s ease, transform .3s ease; }
+.faq-item.is-open .faq-a {
+    opacity: 1;
+    transform: none;
+    transition: opacity .45s ease .12s, transform .6s cubic-bezier(.22, 1, .36, 1) .12s;
+}
+
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
+    .faq-item, .faq-go, .faq-go svg, .faq-v, .faq-a, .faq-panel { transition: none !important; }
+    .faq-item:hover { translate: none; }
     .fx * { transition: none !important; }
     .cw-scrim { animation: none; }
     .ct-in, .ct-in2, .ct-in3, .ct-bub, .ct-dots i, .ct-roll .ct-w > span { animation: none !important; }

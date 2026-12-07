@@ -102,7 +102,7 @@ export default function SelectedWork() {
   return (
     <section
       id="work"
-      className="w-full box-border px-4 sm:px-12 pt-16 pb-24 lg:pb-[120px] bg-white scroll-mt-20"
+      className="w-full box-border px-4 sm:px-12 pt-5 lg:pt-8 pb-24 lg:pb-[120px] bg-white scroll-mt-28"
       style={{
         backgroundImage: "linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(rgba(0,0,0,0.05) 1px, transparent 1px)",
         backgroundSize: "16px 16px",
@@ -111,17 +111,11 @@ export default function SelectedWork() {
       }}
     >
       <span id="results" />
-      <div className="max-w-[1280px] mx-auto">
-        <h2 className="m-0 text-[54px] leading-[54px] lg:text-[80px] lg:leading-[78px] font-black tracking-[-2px] lg:tracking-[-3.4px] text-black">
-          Selected
-          <br />
-          <span style={{ color: "#F5C200" }}>Work.</span>
-        </h2>
-        <p className="mt-7 mb-0 max-w-[460px] text-[18px] leading-[29px] text-[#555]">
-          Client work, grouped by industry. Open a folder to read the decision behind each project.
-        </p>
-
-        <div ref={grid} className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-5 gap-7 lg:gap-5 mt-16">
+      {/* No heading of its own: the folders sit straight under the Intro copy,
+          which ends with "Open a folder to see the problem…". */}
+      <div className="max-w-[1260px] mx-auto">
+        <h2 className="sr-only">Selected work</h2>
+        <div ref={grid} className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-7 lg:gap-8">
           {WORK.map((w, i) => (
             <div key={w.title}>
               <button
@@ -139,11 +133,6 @@ export default function SelectedWork() {
                   <Folder id={`wf${i}`} name={w.title} />
                 </div>
               </button>
-              <div className="flex justify-center items-center gap-3 mt-4 text-center">
-                <span className="text-[12px] tracking-[1px] text-[#6e6e6e]" style={{ fontFamily: "'DM Mono', monospace" }}>
-                  {w.sub}
-                </span>
-              </div>
             </div>
           ))}
         </div>

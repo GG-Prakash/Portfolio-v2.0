@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import emailjs from "@emailjs/browser";
-import { prefersReducedMotion } from "@/lib/gsap";
-import { TALK_EVENT, openTalk } from "@/lib/talk";
+import { gsap, ScrollTrigger, useGSAP, prefersReducedMotion } from "@/lib/gsap";
+import { EMAIL, TALK_EVENT, openTalk, sendBrief } from "@/lib/talk";
 
 /*
  * Contact from the "v3 copy 6 · L sidebar · Let's talk" board.
@@ -13,29 +12,62 @@ import { TALK_EVENT, openTalk } from "@/lib/talk";
  * form that sends through EmailJS.
  */
 
-const EMAIL = "mailofggprakash@gmail.com";
-
-// Intro stages: 1 avatar · 2 typing · 3 question · 4 typing · 5 button · 6 reply note
+// Intro stages: 2 avatar + typing · 3 question · 4 typing again · 5 button
+// Each "message" (the question, then the button) is preceded by its own typing dots.
 const STEPS = [
   [2, 0],
   [3, 1200],
   [4, 1650],
   [5, 2850],
-  [6, 3150],
 ];
-const DONE = 6;
+const DONE = 5;
 
+// Contact headline, one entry per line; the last line is the yellow one.
+const HEAD_LINES = ["Let's Find", "What's Holding", "Your Business", "Back."];
+
+/*
+ * Optical left edge for big type. Every letter carries its own empty space on the left
+ * (L and B a lot, W and Y almost none), so at 136px the lines start at visibly different
+ * points. Measure the first letter of each line in the loaded font and pull its mask left
+ * by exactly that space, so every line's ink starts on the column edge, like the paragraph.
+ * The shift is stored in em, so it follows the clamp()ed font size without re-measuring.
+ */
+function alignInkLeft(masks) {
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return;
+  masks.forEach((mask) => {
+    const line = mask.firstElementChild;
+    const cs = getComputedStyle(line);
+    const size = parseFloat(cs.fontSize);
+    ctx.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+    // actualBoundingBoxLeft: distance the ink reaches left of the pen; negative = ink starts to the right.
+    const inkLeft = ctx.measureText(line.textContent.charAt(0)).actualBoundingBoxLeft;
+    mask.style.marginLeft = `${(inkLeft / size).toFixed(4)}em`;
+  });
+}
+
+// The hero cutout (black & white, transparent PNG) on a solid brand-yellow circle
+// for contrast. No outer ring. Framed wide: the photo is the full circle width,
+// showing head, shoulders and hand, with the face centred horizontally.
 const avatar = {
+  position: "relative",
   flexShrink: 0,
+  display: "block",
+  overflow: "hidden",
   borderRadius: 9999,
-  objectFit: "cover",
-  objectPosition: "50% 6%",
-  backgroundColor: "#F6EBCB",
-  boxShadow: "0 0 0 3px #ffffff, 0 0 0 4px #ECEAE3",
+  backgroundColor: "#F5C200",
 };
 
-export function Avatar({ size = 56, className = "" }) {
-  return <img src="/Herobannerimage.png" alt="Gnanaprakash G" className={className} style={{ ...avatar, width: size, height: size }} />;
+export function Avatar({ size = 60, className = "" }) {
+  return (
+    <span className={className} style={{ ...avatar, width: size, height: size }}>
+      <img
+        src="/Herobannerimage.png"
+        alt="Gnanaprakash G"
+        style={{ position: "absolute", left: "2%", top: "4%", width: "100%", height: "auto", maxWidth: "none" }}
+      />
+    </span>
+  );
 }
 
 function EmailLink() {
@@ -46,23 +78,19 @@ function EmailLink() {
   );
 }
 
-// Each letter rolls up and is replaced by its copy, one after another.
+// Each word rolls up and is replaced by its copy, one after another.
 function RollText({ text }) {
-  const chars = [...text];
+  const words = text.split(" ");
   return (
-    <span className="ct-lbl" aria-hidden="true">
-      {chars.map((c, i) =>
-        c === " " ? (
-          <span key={i} style={{ width: "0.28em" }} />
-        ) : (
-          <span key={i} className={`ct-w${i === chars.length - 1 ? " ct-last" : ""}`} style={{ "--d": `${i * 0.03}s` }}>
-            <span>
-              <span>{c}</span>
-              <span>{c}</span>
-            </span>
+    <span className="ct-lbl" aria-hidden="true" style={{ gap: "0.28em" }}>
+      {words.map((w, i) => (
+        <span key={i} className={`ct-w${i === words.length - 1 ? " ct-last" : ""}`} style={{ "--d": `${i * 0.06}s` }}>
+          <span>
+            <span>{w}</span>
+            <span>{w}</span>
           </span>
-        )
-      )}
+        </span>
+      ))}
     </span>
   );
 }
@@ -70,6 +98,7 @@ function RollText({ text }) {
 export default function ContactSection() {
   const root = useRef(null);
   const nameRef = useRef(null);
+  const chatRef = useRef(null);
   const timers = useRef([]);
   const started = useRef(false);
 
@@ -81,9 +110,37 @@ export default function ContactSection() {
   const [sending, setSending] = useState(false);
   const [sentName, setSentName] = useState("");
 
-  // Play the chat intro once, when the section comes into view.
+  // Headline lines rise out of their masks one after another, then the sentence below fades up.
+  // Plays once on the way down; it never reverses.
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      gsap
+        .timeline({ scrollTrigger: { trigger: ".ct-head", start: "top 85%", once: true }, defaults: { ease: "site" } })
+        .from(".ct-line", { yPercent: 110, rotate: 2, transformOrigin: "0 100%", duration: 1, stagger: 0.12 })
+        .from(".ct-sub", { autoAlpha: 0, y: 40, duration: 0.8 }, "-=0.55");
+    },
+    { scope: root }
+  );
+
+  // Line the headline's ink up on one left edge, once the heading font has loaded.
   useEffect(() => {
-    const el = root.current;
+    const masks = [...root.current.querySelectorAll(".ct-mask")];
+    if (!masks.length) return;
+    let live = true;
+    const cs = getComputedStyle(masks[0].firstElementChild);
+    const font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const run = () => live && alignInkLeft(masks);
+    (document.fonts?.load(font, HEAD_LINES.join("")) ?? Promise.resolve()).then(run, run);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Play the chat intro once, when the avatar row itself has scrolled into view
+  // (not the whole section: the big headline would otherwise start it off-screen).
+  useEffect(() => {
+    const el = chatRef.current;
     if (!el || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(
       (entries) => {
@@ -93,7 +150,8 @@ export default function ContactSection() {
         if (prefersReducedMotion()) return setCt(DONE);
         STEPS.forEach(([n, ms]) => timers.current.push(setTimeout(() => setCt((c) => Math.max(c, n)), ms)));
       },
-      { threshold: 0.35 }
+      // (nearly) all of the row is above the bottom 15% of the screen, so it starts where you're looking
+      { threshold: 0.9, rootMargin: "0px 0px -15% 0px" }
     );
     io.observe(el);
     const pending = timers.current;
@@ -102,6 +160,12 @@ export default function ContactSection() {
       pending.forEach(clearTimeout);
     };
   }, []);
+
+  // The form is taller than the intro; re-measure so triggers further down (FAQ) stay accurate.
+  useEffect(() => {
+    const t = setTimeout(() => ScrollTrigger.refresh(), 400);
+    return () => clearTimeout(t);
+  }, [talk]);
 
   // Open the form from anywhere on the page.
   useEffect(() => {
@@ -125,60 +189,51 @@ export default function ContactSection() {
 
   const send = async (e) => {
     e.preventDefault();
-    const name = form.name.trim();
-    const contact = form.contact.trim();
-    const need = form.need.trim();
-    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact);
-    const isPhone = /^\+?[\d\s-]{8,}$/.test(contact);
-    if (!isEmail && !isPhone) {
-      setErr("Add an email or phone number so I can reply.");
-      return;
-    }
-
     setErr("");
     setSending(true);
-    try {
-      await emailjs.send(
-        process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID,
-        process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID,
-        {
-          subject: "New project brief",
-          from_name: name || "(no name)",
-          from_email: contact,
-          reply_to: isEmail ? contact : "",
-          message: need || "(left blank)",
-        },
-        { publicKey: process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY }
-      );
-      setSentName(name.split(" ")[0] || "thanks");
-      setTalk("sent");
-      setForm({ name: "", contact: "", need: "" });
-    } catch {
-      setErr(`Couldn't send right now. Please email me at ${EMAIL} instead.`);
-    } finally {
-      setSending(false);
-    }
+    const problem = await sendBrief(form);
+    setSending(false);
+    if (problem) return setErr(problem);
+    setSentName(form.name.trim().split(" ")[0] || "thanks");
+    setTalk("sent");
+    setForm({ name: "", contact: "", need: "" });
   };
 
   const on = (n) => (ct >= n ? "on" : "");
 
   return (
-    <section ref={root} id="contact" className="w-full box-border px-6 sm:px-12 pt-[88px] pb-24 lg:py-28 bg-white scroll-mt-20" style={{ fontFamily: "'DM Sans', sans-serif", color: "#111" }}>
-      <div className="max-w-[1180px] mx-auto grid grid-cols-1 min-[901px]:grid-cols-2 gap-10 min-[901px]:gap-16 items-start">
-        <div className="flex flex-col gap-6 pt-2">
-          <p className="m-0 uppercase tracking-[4px] text-[13px]" style={{ fontFamily: "'DM Mono', monospace", color: "#8A6A00" }}>
-            Contact
-          </p>
-          <h2 className="m-0 text-[44px] leading-[48px] lg:text-[64px] lg:leading-[66px] font-black tracking-[-2.4px] text-black">
-            Let&apos;s move <span style={{ color: "#F0C020" }}>your numbers.</span>
-          </h2>
-          <p className="m-0 max-w-[440px] text-[18px] leading-[29px] text-[#555]">
-            Tell me what&apos;s slowing your business down. Within a day, you&apos;ll get a plan for what to fix first.
-          </p>
-        </div>
+    <section ref={root} id="contact" className="relative w-full box-border px-4 sm:px-12 pt-8 pb-16 lg:pt-[60px] lg:pb-[100px] bg-white scroll-mt-20" style={{ fontFamily: "'DM Sans', sans-serif", color: "#111" }}>
+      {/* grid paper, the same as Intro, Selected Work and FAQ. Anchored to the bottom
+          edge so it runs on seamlessly into the FAQ grid below (no double line). */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(rgba(0,0,0,0.05) 1px, transparent 1px)",
+          backgroundSize: "16px 16px",
+          backgroundPosition: "left bottom",
+        }}
+      />
+      {/* one left-aligned column, headline, chat underneath */}
+      {/* same column as the FAQ below (1280px, px-4 / sm:px-12), so both headings share one left edge */}
+      <div className="relative max-w-[1280px] mx-auto flex flex-col items-start">
+        {/* Each line rises out of its own mask; the padding/negative margin keeps descenders unclipped.
+            .ct-mask gets its left shift from alignInkLeft (on the mask, so the mask doesn't clip it). */}
+        <h2 className="ct-head t-display m-0">
+          {HEAD_LINES.map((text, i) => (
+            <span key={text} className="ct-mask block overflow-hidden pb-[0.12em] -mb-[0.12em]">
+              <span className={`ct-line block${i === HEAD_LINES.length - 1 ? " t-hl" : ""}`}>{text}</span>
+            </span>
+          ))}
+        </h2>
+        <p className="ct-sub t-body mt-8 lg:mt-10 mb-0 max-w-[640px]">
+          Every business has one change that matters most. Tell me where things feel stuck, and you&apos;ll get a clear view of
+          what&apos;s working, what&apos;s in the way and what to fix first. Then I plan it, build it and see it through to launch.
+        </p>
 
-        <div className="flex gap-4 items-start min-[901px]:pt-[52px]">
-          <Avatar className={`ct-av ${ct >= 1 ? "on" : ""}`} />
+        <div ref={chatRef} className="flex gap-4 sm:gap-5 items-start mt-12 lg:mt-14 w-full max-w-[560px]">
+          <Avatar className={`ct-av ${ct >= 2 ? "on" : ""}`} />
           <div className="flex flex-col items-start gap-3.5 flex-1 min-w-0">
             {ct === 2 && (
               <span className="ct-dots ct-bub" role="status" aria-label="typing">
@@ -187,8 +242,9 @@ export default function ContactSection() {
                 <i />
               </span>
             )}
+            {/* body-text sizes, via .ct-q-body (globals.css) */}
             {ct >= 3 && (
-              <span className="ct-q ct-bub" style={{ padding: "12px 20px", fontSize: 18, lineHeight: "24px" }}>
+              <span className="ct-q ct-q-body ct-bub">
                 Have something in mind?
               </span>
             )}
@@ -205,8 +261,8 @@ export default function ContactSection() {
                 <div className={`ct-pbtn ${on(5)}`} hidden={ct === 4}>
                   <button
                     type="button"
-                    className={`ct-btn ct-tbtn inline-flex items-center justify-center h-14 px-8 border-0 cursor-pointer text-black ${roll ? "ct-roll" : ""}`}
-                    style={{ font: "inherit", fontSize: 18, fontWeight: 800, backgroundColor: "#F0C020", boxShadow: "0 10px 30px -10px rgba(240,192,32,0.6)" }}
+                    className={`ct-btn inline-flex items-center justify-center h-14 lg:h-16 px-8 lg:px-10 border-0 rounded-[12px] cursor-pointer text-[19px] lg:text-[22px] ${roll ? "ct-roll" : ""}`}
+                    style={{ fontFamily: "inherit", fontWeight: 700, color: "rgba(0,0,0,0.85)", backgroundColor: "#F0C020", boxShadow: "0 10px 30px -10px rgba(240,192,32,0.6)" }}
                     aria-label="Let's Talk"
                     onClick={() => openTalk()}
                     onMouseEnter={() => setRoll(true)}
@@ -215,10 +271,6 @@ export default function ContactSection() {
                     <RollText text="Let's Talk" />
                   </button>
                 </div>
-                <p className={`ct-st ${on(6)}m-0 flex flex-wrap items-center gap-2 text-[14px] text-[#6e6e6e]`}>
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "#22C55E" }} />
-                  Usually replies within a day · or email <EmailLink />
-                </p>
               </>
             )}
 
@@ -262,12 +314,12 @@ export default function ContactSection() {
                   <button
                     type="submit"
                     disabled={sending}
-                    className="ct-btn inline-flex items-center justify-center h-[52px] px-[34px] border-0 rounded-full cursor-pointer text-black"
+                    className="ct-btn inline-flex items-center justify-center h-14 px-8 border-0 rounded-[12px] cursor-pointer text-black"
                     style={{ font: "inherit", fontSize: 16, fontWeight: 800, backgroundColor: "#F0C020" }}
                   >
                     {sending ? "Sending…" : "Send"}
                   </button>
-                  <span className="text-[14px] text-[#6e6e6e]">
+                  <span className="t-small">
                     or email <EmailLink />
                   </span>
                 </div>
@@ -276,7 +328,7 @@ export default function ContactSection() {
 
             {talk === "sent" && (
               <span role="status" className="ct-q ct-in" style={{ padding: "12px 20px", fontSize: 17, lineHeight: "25px", maxWidth: 420 }}>
-                <strong className="font-extrabold">Got it, {sentName}.</strong> You&apos;ll get a plan for what to fix first within a day.
+                <strong className="font-extrabold">Got it, {sentName}.</strong> You&apos;ll get a plan for what to fix first within 2 working days.
               </span>
             )}
           </div>

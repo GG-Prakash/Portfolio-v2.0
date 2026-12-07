@@ -9,7 +9,7 @@
  * `mock` drives the small browser illustration. `beforeAfter: true` shows a
  * before/after pair instead of a single frame.
  */
-export const WORK = [
+const ALL_WORK = [
   {
     title: "E-commerce",
     sub: "Online stores",
@@ -207,9 +207,11 @@ export const WORK = [
   /*
    * SAMPLE folder: placeholder content, not a real client. It is marked
    * "Sample" on the page. Replace the folder and its project with real work
-   * (and real results) before publishing.
+   * (and real results) before publishing. Hidden for now: remove `hidden`
+   * to show it again.
    */
   {
+    hidden: true,
     title: "Healthcare",
     sub: "Clinics",
     welcome: ["Welcome. This is how I'd ", "help clinics reach patients."],
@@ -243,3 +245,6 @@ export const WORK = [
     ],
   },
 ];
+
+// Folders with `hidden: true` stay in the file but aren't shown or linked to.
+export const WORK = ALL_WORK.filter((w) => !w.hidden);

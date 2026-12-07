@@ -17,16 +17,16 @@ const STAGE_W = 1526;
 const STAGE_H = 1008;
 
 
+// In page order: Hero → Intro (#about) → Selected Work → Contact → FAQ.
 const LEFT_LINKS = [
-  { href: "#top", label: "Home", active: true },
-  { href: "#work", label: "Work" },
-  { href: "#results", label: "Results" },
+  { href: "#top", label: "Home" },
+  { href: "#about", label: "About" },
 ];
 const RIGHT_LINKS = [
-  { href: "#clients", label: "Clients" },
-  { href: "#about", label: "About" },
   { href: "#contact", label: "Contact" },
+  { href: "#faq", label: "FAQ" },
 ];
+const SECTION_IDS = [...LEFT_LINKS, ...RIGHT_LINKS].map((l) => l.href.slice(1));
 
 const SKILLS = [
   { label: "Product Thinking", icon: <path d="M12 2a10 10 0 1 0 10 10H12z" fill="#F0C020" /> },
@@ -71,6 +71,7 @@ const navLink = (active) => ({
   textDecoration: "none",
   padding: "8px 0",
   borderBottom: active ? "2px solid #F0C020" : "2px solid transparent",
+  transition: "border-color .3s ease",
 });
 
 const navBase = {
@@ -83,28 +84,80 @@ const navBase = {
   textTransform: "uppercase",
 };
 
-function NavLinks({ links }) {
-  return links.map((l) => (
-    <a key={l.href} href={l.href} style={navLink(l.active)}>
-      {l.label}
-    </a>
-  ));
+function NavLinks({ links, active }) {
+  return links.map((l) => {
+    const on = l.href === `#${active}`;
+    return (
+      <a key={l.href} href={l.href} aria-current={on ? "location" : undefined} style={navLink(on)}>
+        {l.label}
+      </a>
+    );
+  });
 }
 
-function ArrowIcon({ size = 14 }) {
-  return (
-    <svg aria-hidden="true" className="size-3.5" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 17L17 7M7 7h10v10" />
-    </svg>
-  );
+// True once the page has scrolled more than `y` px (checked once per frame).
+function useScrolledPast(y) {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        setPast(window.scrollY > y);
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [y]);
+  return past;
 }
+
+// Scroll-spy: the section whose top has passed 40% of the viewport height is "current".
+function useActiveSection() {
+  const [active, setActive] = useState(SECTION_IDS[0]);
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const line = window.innerHeight * 0.4;
+      let current = SECTION_IDS[0];
+      for (const id of SECTION_IDS) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= line) current = id;
+      }
+      // At the very bottom the last section may never reach the line, so pick it.
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+        current = SECTION_IDS[SECTION_IDS.length - 1];
+      }
+      setActive(current);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    onScroll(); // first check on the next frame (e.g. after a reload partway down)
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+  return active;
+}
+
 
 function Ctas({ className = "", style }) {
   return (
     <div className={`flex flex-wrap justify-center gap-[14px] ${className}`} style={style}>
       <Button
         asChild
-        className="gap-3 h-14 pl-[26px] pr-2 rounded-full no-underline text-[16px] font-bold font-heading hover:bg-primary hover:brightness-105"
+        className="h-14 px-7 rounded-full no-underline text-[16px] font-bold font-heading hover:bg-primary hover:brightness-105"
         style={{ boxShadow: "0 10px 30px -10px rgba(240,192,32,0.6)" }}
       >
         <a
@@ -115,9 +168,6 @@ function Ctas({ className = "", style }) {
           }}
         >
           <span>Let&apos;s Talk Business</span>
-          <span className="flex items-center justify-center w-10 h-10 rounded-full" style={{ backgroundColor: "#000", color: "#F0C020" }}>
-            <ArrowIcon />
-          </span>
         </a>
       </Button>
       <Button
@@ -213,6 +263,13 @@ export default function SiteHero() {
   const [zoom, setZoom] = useState(1);
   const [stuck, setStuck] = useState(false);
   const [barW, setBarW] = useState(740);
+  // The two nav groups differ in width (3 items vs 2), so the sticky pill is
+  // shifted by half the difference to keep equal padding on both ends.
+  const [barShift, setBarShift] = useState(0);
+  const active = useActiveSection();
+  // Phones/tablets: the inline menu at the top of the hero is ~60px tall; once
+  // it has scrolled away, a sticky pill with the same links slides in.
+  const mStuck = useScrolledPast(80);
   const rootRef = useRef(null);
   const leftRef = useRef(null);
   const rightRef = useRef(null);
@@ -237,6 +294,51 @@ export default function SiteHero() {
             Number(el.dataset.rise)
           );
         });
+
+        /*
+         * Nav entrance. Each half flies in from its own top corner of the screen and
+         * settles into place, so the two halves converge and frame the hero.
+         *
+         * Timing, against the rest of the hero timeline (seconds):
+         *   0.00  photo fades in
+         *   0.15  nav halves leave the corners (both together, mirrored)
+         *   0.60  ABOUT ME starts rising
+         *   1.10  headline starts; the nav is already ~95% of the way there
+         *   1.25  nav lands, before the cards and CTAs land (2.4 to 2.7),
+         *         so the navigation is usable early and doesn't compete with them
+         * 1.1s on the site ease (fast start, long soft landing) suits a ~600px trip:
+         * any faster feels like a jump, any slower and the menu lags behind the content.
+         * The fade only covers the first 0.35s, so the move does the work, not a crossfade.
+         */
+        const NAV_AT = 0.15;
+        const NAV_DUR = 1.1;
+        const corner = (side) => ({
+          x: (_, el) => {
+            const r = el.getBoundingClientRect();
+            return side === "left" ? -(r.right + 24) : window.innerWidth - r.left + 24;
+          },
+          y: (_, el) => -(el.getBoundingClientRect().bottom + 24),
+          duration: NAV_DUR,
+          clearProps: "transform",
+        });
+        tl.from("[data-nav='left']", corner("left"), NAV_AT);
+        tl.from("[data-nav='right']", corner("right"), NAV_AT);
+        tl.from("[data-nav]", { opacity: 0, duration: 0.35, ease: "power1.out", clearProps: "opacity" }, NAV_AT);
+
+        // Mobile/tablet: the six links sit on one centred row, so a full corner trip
+        // would cross the screen. The same idea, shortened: the left three slide in
+        // from the left and the right three from the right, outermost links first.
+        tl.from(
+          "[data-mnav] a",
+          {
+            x: (i) => (i < LEFT_LINKS.length ? -48 : 48),
+            opacity: 0,
+            duration: 0.8,
+            stagger: { each: 0.06, from: "edges" },
+            clearProps: "transform,opacity",
+          },
+          NAV_AT
+        );
       }
 
       // Desktop only: pin the nav into a pill once it reaches the top of the viewport.
@@ -247,6 +349,7 @@ export default function SiteHero() {
             const l = leftRef.current ? leftRef.current.offsetWidth : 300;
             const r = rightRef.current ? rightRef.current.offsetWidth : 300;
             setBarW(l + r + 36 + 72);
+            setBarShift((r - l) / 2);
           }
           setStuck(on);
         };
@@ -284,7 +387,7 @@ export default function SiteHero() {
             WebkitBackdropFilter: "blur(16px)",
             boxShadow: "0 0 0 1px #ECEAE3, 0 14px 30px -18px rgba(0,0,0,0.35)",
             opacity: stuck ? 1 : 0,
-            translate: stuck ? "-50% 0px" : "-50% -72px",
+            translate: stuck ? `calc(-50% + ${barShift}px) 0px` : `calc(-50% + ${barShift}px) -72px`,
             transition: "opacity .4s ease, translate .45s cubic-bezier(.22,1,.36,1)",
             pointerEvents: "none",
             zIndex: 999,
@@ -292,6 +395,7 @@ export default function SiteHero() {
         />
         <nav
           ref={leftRef}
+          className={`nav-div ${stuck ? "is-stuck" : ""}`}
           aria-label="Main"
           style={{
             ...navBase,
@@ -303,22 +407,29 @@ export default function SiteHero() {
             transition: navTransition,
           }}
         >
-          <NavLinks links={LEFT_LINKS} />
+          {/* GSAP flies this inner wrapper in, not the <nav>: tweening the nav itself
+              would merge and then wipe its CSS `translate`, which positions the sticky halves. */}
+          <div data-nav="left" style={{ display: "flex", alignItems: "center", gap: 36 }}>
+            <NavLinks links={LEFT_LINKS} active={active} />
+          </div>
         </nav>
         <nav
           ref={rightRef}
+          className={`nav-div ${stuck ? "is-stuck" : ""}`}
           aria-label="Secondary"
           style={{
             ...navBase,
             position: stuck ? "fixed" : "absolute",
             zIndex: stuck ? 1000 : 40,
-            right: stuck ? "50%" : `calc(50% - ${669 * zoom}px)`,
-            top: stuck ? 18 : 354 * zoom,
+            right: stuck ? "50%" : `calc(50% - ${665 * zoom}px)`,
+            top: stuck ? 18 : 356 * zoom,
             translate: stuck ? "calc(100% + 18px) 0" : "0 0",
             transition: navTransition,
           }}
         >
-          <NavLinks links={RIGHT_LINKS} />
+          <div data-nav="right" style={{ display: "flex", alignItems: "center", gap: 36 }}>
+            <NavLinks links={RIGHT_LINKS} active={active} />
+          </div>
         </nav>
 
         <div style={{ width: STAGE_W, height: STAGE_H, margin: "0 auto", position: "relative", zoom }}>
@@ -454,10 +565,31 @@ export default function SiteHero() {
         </div>
       </div>
 
+      {/* ───────────── Mobile / tablet: sticky pill once the hero menu scrolls away ───────────── */}
+      <div
+        className="lg:hidden fixed left-1/2 top-2.5 z-[1000] max-w-[calc(100vw-16px)] overflow-x-auto rounded-full px-4 min-[380px]:px-5 sm:px-7"
+        aria-hidden={!mStuck}
+        inert={!mStuck}
+        style={{
+          backgroundColor: "rgba(255,255,255,0.94)",
+          backdropFilter: "blur(16px)",
+          WebkitBackdropFilter: "blur(16px)",
+          boxShadow: "0 0 0 1px #ECEAE3, 0 14px 30px -18px rgba(0,0,0,0.35)",
+          opacity: mStuck ? 1 : 0,
+          translate: mStuck ? "-50% 0px" : "-50% -72px",
+          transition: "opacity .4s ease, translate .45s cubic-bezier(.22,1,.36,1)",
+        }}
+      >
+        <nav aria-label="Main (sticky)" className="mnav flex flex-nowrap items-center h-12" style={{ ...navBase, gap: undefined, letterSpacing: 1.2 }}>
+          <NavLinks links={[...LEFT_LINKS, ...RIGHT_LINKS]} active={active} />
+        </nav>
+      </div>
+
       {/* ───────────── Mobile / tablet: stacked ───────────── */}
       <div className="lg:hidden px-4 pt-5 pb-14">
-        <nav aria-label="Main" className="flex flex-wrap justify-center gap-x-6 gap-y-1" style={{ ...navBase, gap: undefined, letterSpacing: 1.5 }}>
-          <NavLinks links={[...LEFT_LINKS, ...RIGHT_LINKS]} />
+        {/* one row on phones: smaller type and tighter gaps so all five links fit at 360px+ */}
+        <nav data-mnav aria-label="Main" className="mnav nav-div flex flex-nowrap justify-center" style={{ ...navBase, gap: undefined, letterSpacing: 1.2 }}>
+          <NavLinks links={[...LEFT_LINKS, ...RIGHT_LINKS]} active={active} />
         </nav>
 
         <div className="relative mt-6 flex justify-center">
